@@ -187,6 +187,18 @@
 
     <!-- Header Controls -->
     <div class="flex items-center gap-2">
+      <!-- View Switcher Tabs (Map vs Zones Summary Table) -->
+      <div class="bg-black/25 p-1 rounded-xl flex items-center gap-1 border border-white/10">
+        <button onclick="switchMainTab('map')" id="tabBtnMap" class="px-3 py-1 rounded-lg bg-tlb-orange text-white text-xs font-bold flex items-center gap-1.5 transition shadow-sm">
+          <i data-lucide="map" class="w-3.5 h-3.5"></i>
+          <span>Map View</span>
+        </button>
+        <button onclick="switchMainTab('zonesTable')" id="tabBtnZonesTable" class="px-3 py-1 rounded-lg text-tlb-cream/80 hover:text-white text-xs font-bold flex items-center gap-1.5 transition">
+          <i data-lucide="table-2" class="w-3.5 h-3.5 text-tlb-lime"></i>
+          <span>Zones Table</span>
+        </button>
+      </div>
+
       <button onclick="syncFromPublishedSheet(false)" class="px-3 py-1.5 rounded-xl bg-tlb-lime text-tlb-burgundy hover:opacity-90 text-xs font-extrabold flex items-center gap-1.5 transition shadow-sm" title="Fetch exact Column F GeoJSON from Google Sheet">
         <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
         <span class="hidden sm:inline">Sync Sheet</span>
@@ -353,6 +365,53 @@
         <button onclick="cancelPickMode()" class="ml-2 px-2 py-0.5 rounded-full bg-tlb-orange text-white text-[10px]">Cancel</button>
       </div>
     </main>
+
+    <!-- Second Tab: Zones Summary Table View -->
+    <section id="zonesTableView" class="hidden absolute inset-0 z-30 bg-tlb-cream overflow-y-auto p-4 md:p-6">
+      <div class="max-w-5xl mx-auto space-y-4">
+        <!-- Top Header & Search -->
+        <div class="bg-tlb-burgundy text-tlb-cream rounded-2xl p-4 md:p-5 shadow-lg border-b-4 border-tlb-orange flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="px-2.5 py-0.5 rounded-full bg-tlb-lime text-tlb-burgundy text-[10px] font-extrabold uppercase tracking-wider">Live Geofence Audit</span>
+              <span id="tableTotalSummaryBadge" class="text-xs text-tlb-cream/80 font-semibold"></span>
+            </div>
+            <h2 class="text-lg md:text-xl font-extrabold mt-1">All Zones &amp; Active Checkpoints Breakdown</h2>
+            <p class="text-xs text-tlb-cream/70">Real-time count of flashing Green (P) active checkpoints per zone</p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="relative">
+              <input type="text" id="zoneTableSearch" oninput="renderZonesSummaryTable()" placeholder="Search zone or city..." class="bg-white text-tlb-burgundy rounded-xl pl-8 pr-3 py-2 text-xs font-semibold w-56 focus:outline-none border-2 border-transparent focus:border-tlb-orange" />
+              <i data-lucide="search" class="w-3.5 h-3.5 text-tlb-burgundy/60 absolute left-2.5 top-1/2 -translate-y-1/2"></i>
+            </div>
+            <label class="inline-flex items-center gap-1.5 bg-white/10 px-3 py-2 rounded-xl text-xs font-bold cursor-pointer select-none">
+              <input type="checkbox" id="filterOnlyActiveZones" onchange="renderZonesSummaryTable()" class="accent-tlb-orange rounded" />
+              <span>Only Zones with Active Checkpoints</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Zones Table Card -->
+        <div class="bg-white rounded-2xl border border-tlb-burgundy/15 shadow-md overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-tlb-creamDark text-tlb-burgundy text-[11px] font-extrabold uppercase tracking-wider border-b border-tlb-burgundy/15">
+                  <th class="py-3 px-4">#</th>
+                  <th class="py-3 px-4">Zone Name</th>
+                  <th class="py-3 px-4">City</th>
+                  <th class="py-3 px-4 text-center">Active Checkpoints (Green P)</th>
+                  <th class="py-3 px-4 text-center">Dimmed / Historical</th>
+                  <th class="py-3 px-4 text-right">Map Action</th>
+                </tr>
+              </thead>
+              <tbody id="zonesSummaryTableBody" class="divide-y divide-tlb-burgundy/10 text-xs"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
   </div>
 
   <!-- Relocate Checkpoint Modal (Single Link Input) -->
@@ -1369,6 +1428,139 @@
       updateKPIs();
       renderZones();
       renderCheckpoints();
+      renderZonesSummaryTable();
+    }
+
+    // =========================================================================
+    // 7. SECOND TAB: ZONES SUMMARY TABLE
+    // =========================================================================
+    function switchMainTab(tab) {
+      const tableView = document.getElementById('zonesTableView');
+      const btnMap = document.getElementById('tabBtnMap');
+      const btnTable = document.getElementById('tabBtnZonesTable');
+
+      if (tab === 'zonesTable') {
+        tableView.classList.remove('hidden');
+        btnTable.className = 'px-3 py-1 rounded-lg bg-tlb-orange text-white text-xs font-bold flex items-center gap-1.5 transition shadow-sm';
+        btnMap.className = 'px-3 py-1 rounded-lg text-tlb-cream/80 hover:text-white text-xs font-bold flex items-center gap-1.5 transition';
+        renderZonesSummaryTable();
+      } else {
+        tableView.classList.add('hidden');
+        btnMap.className = 'px-3 py-1 rounded-lg bg-tlb-orange text-white text-xs font-bold flex items-center gap-1.5 transition shadow-sm';
+        btnTable.className = 'px-3 py-1 rounded-lg text-tlb-cream/80 hover:text-white text-xs font-bold flex items-center gap-1.5 transition';
+        setTimeout(() => map && map.invalidateSize(), 150);
+      }
+    }
+
+    function focusZoneFromTable(zoneId) {
+      switchMainTab('map');
+      zoneFilter = zoneId;
+      cityFilter = '';
+      renderAll();
+      const z = zones.find(item => item.id === zoneId);
+      if (z && z.polygons && z.polygons[0] && map) {
+        map.fitBounds(L.latLngBounds(z.polygons[0]), { padding: [40, 40] });
+      }
+    }
+
+    function renderZonesSummaryTable() {
+      const tbody = document.getElementById('zonesSummaryTableBody');
+      const summaryBadge = document.getElementById('tableTotalSummaryBadge');
+      if (!tbody) return;
+
+      const query = (document.getElementById('zoneTableSearch')?.value || '').trim().toLowerCase();
+      const onlyActive = document.getElementById('filterOnlyActiveZones')?.checked || false;
+
+      // Count active & historical checkpoints per zone
+      const statsByZone = {};
+      zones.forEach(z => {
+        statsByZone[z.id] = { active: 0, historical: 0 };
+      });
+
+      let outsideActive = 0;
+      let outsideHistorical = 0;
+
+      checkpoints.forEach(cp => {
+        const matched = findZoneForPoint(cp.lat, cp.lng);
+        if (matched && statsByZone[matched.id]) {
+          if (cp.status === 'active') statsByZone[matched.id].active++;
+          else statsByZone[matched.id].historical++;
+        } else {
+          if (cp.status === 'active') outsideActive++;
+          else outsideHistorical++;
+        }
+      });
+
+      const totalActive = checkpoints.filter(c => c.status === 'active').length;
+      if (summaryBadge) {
+        summaryBadge.textContent = `${zones.length} Zones • ${totalActive} Active Checkpoints Total`;
+      }
+
+      // Sort zones: highest active checkpoints first, then alphabetical
+      const sortedZones = [...zones]
+        .map(z => ({
+          ...z,
+          activeCount: statsByZone[z.id]?.active || 0,
+          historicalCount: statsByZone[z.id]?.historical || 0
+        }))
+        .filter(z => {
+          if (onlyActive && z.activeCount === 0) return false;
+          if (query && !z.name.toLowerCase().includes(query) && !z.city.toLowerCase().includes(query)) return false;
+          return true;
+        })
+        .sort((a, b) => b.activeCount - a.activeCount || a.name.localeCompare(b.name));
+
+      if (sortedZones.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-tlb-burgundy/60 font-semibold">No zones match your search/filter.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = sortedZones.map((z, idx) => {
+        const hasActive = z.activeCount > 0;
+        return `
+          <tr class="hover:bg-tlb-cream/60 transition ${hasActive ? 'bg-green-50/40' : ''}">
+            <td class="py-3 px-4 font-mono text-tlb-burgundy/60">${z.sheetId || idx + 1}</td>
+            <td class="py-3 px-4 font-extrabold text-tlb-burgundy">${z.name}</td>
+            <td class="py-3 px-4 font-semibold text-tlb-burgundy/75">${z.city}</td>
+            <td class="py-3 px-4 text-center">
+              ${hasActive
+                ? `<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-green-600 text-white font-extrabold text-xs shadow-sm">
+                     <span class="w-2 h-2 rounded-full bg-white animate-ping"></span>
+                     ${z.activeCount} Active
+                   </span>`
+                : `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-500 font-bold text-[11px]">0</span>`
+              }
+            </td>
+            <td class="py-3 px-4 text-center font-mono text-slate-600 font-bold">${z.historicalCount}</td>
+            <td class="py-3 px-4 text-right">
+              <button onclick="focusZoneFromTable('${z.id}')" class="px-3 py-1.5 rounded-xl bg-tlb-burgundy hover:bg-tlb-orange text-tlb-lime hover:text-white font-bold text-[11px] transition inline-flex items-center gap-1">
+                <i data-lucide="map-pin" class="w-3 h-3"></i>
+                Show on Map
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      // Append "Outside Defined Zones" row if any checkpoints fall outside polygons
+      if (!onlyActive && !query && (outsideActive > 0 || outsideHistorical > 0)) {
+        tbody.innerHTML += `
+          <tr class="bg-tlb-creamDark/40 font-semibold">
+            <td class="py-3 px-4 font-mono text-tlb-burgundy/50">—</td>
+            <td class="py-3 px-4 font-extrabold text-tlb-orange">Outside Defined Geofence Zones</td>
+            <td class="py-3 px-4 text-tlb-burgundy/70">Egypt (Other)</td>
+            <td class="py-3 px-4 text-center">
+              <span class="inline-flex items-center px-3 py-1 rounded-full ${outsideActive > 0 ? 'bg-green-600 text-white' : 'bg-slate-200 text-slate-600'} font-extrabold text-xs">
+                ${outsideActive} Active
+              </span>
+            </td>
+            <td class="py-3 px-4 text-center font-mono text-slate-600 font-bold">${outsideHistorical}</td>
+            <td class="py-3 px-4 text-right text-[11px] text-tlb-burgundy/50">—</td>
+          </tr>
+        `;
+      }
+
+      if (window.lucide) window.lucide.createIcons();
     }
 
     function toggleMapPickMode(mode) {
