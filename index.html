@@ -251,12 +251,12 @@
         </div>
       </div>
 
-      <!-- Add Checkpoint Form -->
+      <!-- Simplified Single-Input Add Checkpoint Form -->
       <div class="p-3 border-b border-tlb-burgundy/15 bg-white/60 shrink-0">
         <div class="flex items-center justify-between mb-2">
           <h2 class="text-xs font-extrabold uppercase tracking-wider text-tlb-burgundy flex items-center gap-1.5">
             <i data-lucide="plus-circle" class="w-4 h-4 text-tlb-orange"></i>
-            Add Checkpoint Location
+            Add Checkpoint (Paste Link)
           </h2>
           <button type="button" onclick="toggleMapPickMode('add')" id="btnPickOnMap" class="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-tlb-burgundy text-tlb-lime hover:opacity-90 flex items-center gap-1 transition">
             <i data-lucide="crosshair" class="w-3 h-3"></i>
@@ -265,40 +265,26 @@
         </div>
 
         <form id="addCheckpointForm" onsubmit="handleAddCheckpoint(event)" class="space-y-2 text-xs">
-          <div>
-            <input type="text" id="cpName" required placeholder="Checkpoint Name (e.g., 6th of October Axis)" class="w-full bg-white border border-tlb-burgundy/20 rounded-xl px-3 py-1.5 text-tlb-burgundy font-medium focus:outline-none focus:border-tlb-orange" />
-          </div>
-
-          <!-- Google Maps URL / Coordinates Paste Box -->
+          <!-- Single Google Maps Link / Share Text Input -->
           <div class="relative">
-            <input type="text" id="cpGoogleLink" oninput="handleGoogleMapsLinkInput(this.value, 'add')" placeholder="Paste Google Maps Link or 'lat, lng' here..." class="w-full bg-tlb-creamDark/40 border border-tlb-orange/40 rounded-xl pl-8 pr-3 py-1.5 text-tlb-burgundy font-medium placeholder:text-tlb-burgundy/55 focus:bg-white focus:outline-none focus:border-tlb-orange" />
+            <input type="text" id="cpGoogleLink" required oninput="handleSingleLinkInput(this.value)" placeholder="Paste Google Maps link or location here..." class="w-full bg-white border-2 border-tlb-orange/50 rounded-xl pl-8 pr-3 py-2 text-tlb-burgundy font-medium placeholder:text-tlb-burgundy/55 focus:outline-none focus:border-tlb-orange" />
             <i data-lucide="link" class="w-3.5 h-3.5 text-tlb-orange absolute left-2.5 top-1/2 -translate-y-1/2"></i>
           </div>
 
-          <div class="grid grid-cols-2 gap-2">
-            <div>
-              <input type="text" id="cpLat" required oninput="handleSmartCoordInput(this.value)" placeholder="Latitude (30.0444)" class="w-full bg-white border border-tlb-burgundy/20 rounded-xl px-3 py-1.5 text-tlb-burgundy font-mono focus:outline-none focus:border-tlb-orange" />
+          <input type="hidden" id="cpLat" />
+          <input type="hidden" id="cpLng" />
+          <input type="hidden" id="cpAutoName" />
+
+          <!-- Auto-detected Zone & Coordinates Preview -->
+          <div id="detectedZoneBox" class="bg-tlb-creamDark/80 border border-tlb-burgundy/15 rounded-xl px-3 py-1.5 text-[11px] font-semibold text-tlb-burgundy flex items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5 min-w-0">
+              <i data-lucide="radar" class="w-3.5 h-3.5 text-tlb-orange shrink-0"></i>
+              <span id="detectedZoneLabel" class="truncate">Paste link to auto-detect Geofence Zone</span>
             </div>
-            <div>
-              <input type="number" step="any" id="cpLng" required oninput="updateDetectedZonePreview()" placeholder="Longitude (31.2357)" class="w-full bg-white border border-tlb-burgundy/20 rounded-xl px-3 py-1.5 text-tlb-burgundy font-mono focus:outline-none focus:border-tlb-orange" />
-            </div>
+            <span id="detectedCoordsPreview" class="font-mono text-[10px] text-tlb-burgundy/65 shrink-0"></span>
           </div>
 
-          <div class="grid grid-cols-2 gap-2">
-            <select id="cpType" class="w-full bg-white border border-tlb-burgundy/20 rounded-xl px-2.5 py-1.5 text-tlb-burgundy font-medium focus:outline-none focus:border-tlb-orange">
-              <option value="Fixed Security Checkpoint">Fixed Checkpoint</option>
-              <option value="Traffic & License Radar">Traffic / Radar</option>
-              <option value="Mobile Patrol Unit">Mobile Patrol</option>
-              <option value="Highway Toll Inspection">Highway Toll</option>
-            </select>
-
-            <div id="detectedZoneBox" class="bg-tlb-creamDark/80 border border-tlb-burgundy/15 rounded-xl px-2.5 py-1.5 text-[11px] font-semibold text-tlb-burgundy truncate flex items-center gap-1">
-              <i data-lucide="radar" class="w-3 h-3 text-tlb-orange shrink-0"></i>
-              <span id="detectedZoneLabel" class="truncate">Auto Zone Detect</span>
-            </div>
-          </div>
-
-          <button type="submit" class="w-full py-2 rounded-xl bg-tlb-orange hover:bg-tlb-orangeHover text-white font-bold text-xs shadow-sm transition flex items-center justify-center gap-1.5">
+          <button type="submit" id="btnDeploySubmit" class="w-full py-2 rounded-xl bg-tlb-orange hover:bg-tlb-orangeHover text-white font-bold text-xs shadow-sm transition flex items-center justify-center gap-1.5">
             <i data-lucide="shield-check" class="w-4 h-4"></i>
             Deploy Active Checkpoint (Green P)
           </button>
@@ -363,13 +349,13 @@
       <!-- Pick Mode Banner -->
       <div id="pickModeBanner" class="hidden absolute bottom-5 left-1/2 -translate-x-1/2 z-[500] bg-tlb-burgundy text-tlb-lime px-4 py-2 rounded-full shadow-xl border-2 border-tlb-orange text-xs font-bold flex items-center gap-2">
         <i data-lucide="crosshair" class="w-4 h-4 animate-spin"></i>
-        <span id="pickModeBannerText">Click anywhere on the map to set checkpoint coordinates</span>
+        <span id="pickModeBannerText">Click anywhere on the map to deploy checkpoint immediately</span>
         <button onclick="cancelPickMode()" class="ml-2 px-2 py-0.5 rounded-full bg-tlb-orange text-white text-[10px]">Cancel</button>
       </div>
     </main>
   </div>
 
-  <!-- Relocate Checkpoint Modal -->
+  <!-- Relocate Checkpoint Modal (Single Link Input) -->
   <div id="modalRelocate" class="hidden fixed inset-0 z-[1000] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-tlb-cream border-2 border-tlb-orange rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4">
       <div class="flex items-center justify-between border-b border-tlb-burgundy/15 pb-2.5">
@@ -383,29 +369,23 @@
       </div>
 
       <p class="text-xs text-tlb-burgundy/80">
-        Moving <strong id="relocateCpTitle" class="text-tlb-orange"></strong> will keep its old location on the map as a <strong>Dimmed Marker</strong> and deploy a new <strong>Flashing Green P Active Marker</strong> at the new coordinates.
+        Moving <strong id="relocateCpTitle" class="text-tlb-orange"></strong> will keep its old location on the map as a <strong>Dimmed Marker</strong> and deploy a new <strong>Flashing Green P Active Marker</strong> at the new link.
       </p>
 
       <form onsubmit="submitRelocateCheckpoint(event)" class="space-y-3 text-xs">
         <input type="hidden" id="relocateCpId" />
+        <input type="hidden" id="relocateNewLat" />
+        <input type="hidden" id="relocateNewLng" />
+
         <div class="relative">
-          <label class="block font-bold mb-1">Paste Google Maps Link or 'lat, lng'</label>
-          <input type="text" id="relocateGoogleLink" oninput="handleGoogleMapsLinkInput(this.value, 'relocate')" placeholder="https://www.google.com/maps/@30.0500,31.2400,17z" class="w-full bg-white border border-tlb-orange/40 rounded-xl px-3 py-2 font-medium focus:outline-none focus:border-tlb-orange" />
-        </div>
-        <div class="grid grid-cols-2 gap-2">
-          <div>
-            <label class="block font-bold mb-1">New Latitude *</label>
-            <input type="text" id="relocateNewLat" required oninput="handleSmartRelocateCoordInput(this.value)" placeholder="30.0500" class="w-full bg-white border border-tlb-burgundy/25 rounded-xl px-3 py-2 font-mono focus:outline-none focus:border-tlb-orange" />
-          </div>
-          <div>
-            <label class="block font-bold mb-1">New Longitude *</label>
-            <input type="number" step="any" id="relocateNewLng" required placeholder="31.2400" class="w-full bg-white border border-tlb-burgundy/25 rounded-xl px-3 py-2 font-mono focus:outline-none focus:border-tlb-orange" />
-          </div>
+          <label class="block font-bold mb-1">Paste New Google Maps Link or 'lat, lng' *</label>
+          <input type="text" id="relocateGoogleLink" required oninput="handleRelocateSingleLinkInput(this.value)" placeholder="Paste new Google Maps link here..." class="w-full bg-white border-2 border-tlb-orange/40 rounded-xl px-3 py-2 font-medium focus:outline-none focus:border-tlb-orange" />
+          <p id="relocatePreviewLabel" class="mt-1 text-[11px] font-semibold text-tlb-burgundy/70"></p>
         </div>
 
         <button type="button" onclick="startRelocateMapPick()" class="w-full py-2 rounded-xl bg-tlb-burgundy text-tlb-lime font-bold flex items-center justify-center gap-1.5">
           <i data-lucide="crosshair" class="w-3.5 h-3.5"></i>
-          Click New Location on Map
+          Or Click New Location on Map
         </button>
 
         <div class="flex justify-end gap-2 pt-2">
@@ -485,33 +465,31 @@
     const PUBLISHED_SHEET_CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vTi84akfclJsNDkIDgmcCGRFk1WZHxyXYb-2Hrshqigdq5lFNiu1BovTDwnSCFNtvufdsdYLk24iEtd/pub?output=csv';
 
     const STORAGE_KEYS = {
-      ZONES: 'tlb_egypt_exact_zones_v4',
-      CHECKPOINTS: 'tlb_egypt_checkpoints_v4'
+      ZONES: 'tlb_egypt_exact_zones_v5',
+      CHECKPOINTS: 'tlb_egypt_checkpoints_v5'
     };
 
     const SAMPLE_CHECKPOINTS = [
       {
         id: 'cp-1',
-        name: '6th of October Axis — Sheikh Zayed Entrance',
+        name: 'Sheikh Zayed — 6th of October Axis',
         lat: 30.0450,
         lng: 30.9750,
-        type: 'Fixed Security Checkpoint',
         status: 'active',
         createdAt: '2026-12-16 09:00',
         updatedAt: '2026-12-16 09:00',
-        history: [{ time: '2026-12-16 09:00', action: 'Deployed as Active (Green)', lat: 30.0450, lng: 30.9750 }]
+        history: [{ time: '2026-12-16 09:00', action: 'Deployed as Active (Green P)', lat: 30.0450, lng: 30.9750 }]
       },
       {
         id: 'cp-2',
-        name: 'Nasr City — Abbas El Akkad (Relocated)',
+        name: 'Nasr City — Abbas El Akkad',
         lat: 30.0580,
         lng: 31.3420,
-        type: 'Mobile Patrol Unit',
         status: 'historical',
         createdAt: '2026-12-15 14:00',
         updatedAt: '2026-12-16 11:30',
         history: [
-          { time: '2026-12-15 14:00', action: 'Deployed as Active (Green)', lat: 30.0580, lng: 31.3420 },
+          { time: '2026-12-15 14:00', action: 'Deployed as Active (Green P)', lat: 30.0580, lng: 31.3420 },
           { time: '2026-12-16 11:30', action: 'Removed / Relocated (Dimmed)', lat: 30.0580, lng: 31.3420 }
         ]
       }
@@ -589,13 +567,13 @@
         const lat = Number(e.latlng.lat.toFixed(6));
         const lng = Number(e.latlng.lng.toFixed(6));
         if (pickMode === 'add') {
-          document.getElementById('cpLat').value = lat;
-          document.getElementById('cpLng').value = lng;
-          updateDetectedZonePreview();
-          showToast(`Picked coordinates: ${lat}, ${lng}`);
+          deployCheckpointDirect(lat, lng, '');
         } else if (pickMode === 'relocate') {
           document.getElementById('relocateNewLat').value = lat;
           document.getElementById('relocateNewLng').value = lng;
+          document.getElementById('relocateGoogleLink').value = `${lat}, ${lng}`;
+          const z = findZoneForPoint(lat, lng);
+          document.getElementById('relocatePreviewLabel').textContent = z ? `Zone: ${z.name} (${z.city})` : 'Outside Defined Zones';
           openModal('modalRelocate');
         }
         cancelPickMode();
@@ -615,7 +593,7 @@
     }
 
     // =========================================================================
-    // 3. SMART MULTI-DELIMITER CSV/TSV & GEOJSON PARSER (HANDLES MISSING TYPE)
+    // 3. SMART MULTI-DELIMITER CSV/TSV & GEOJSON PARSER
     // =========================================================================
     function detectDelimiter(text) {
       const firstLine = (text.split(/\r?\n/)[0] || '');
@@ -684,15 +662,12 @@
       const coords = geom.coordinates;
       const rings = [];
 
-      // Polygon: [ [ [lng, lat], ... ] ]
       if (Array.isArray(coords[0]) && Array.isArray(coords[0][0]) && typeof coords[0][0][0] === 'number') {
         const outer = coords[0]
           .map(pt => [Number(pt[1]), Number(pt[0])])
           .filter(p => !isNaN(p[0]) && !isNaN(p[1]));
         if (outer.length >= 3) rings.push(outer);
-      }
-      // MultiPolygon: [ [ [ [lng, lat], ... ] ] ]
-      else if (Array.isArray(coords[0]) && Array.isArray(coords[0][0]) && Array.isArray(coords[0][0][0])) {
+      } else if (Array.isArray(coords[0]) && Array.isArray(coords[0][0]) && Array.isArray(coords[0][0][0])) {
         coords.forEach(poly => {
           if (Array.isArray(poly[0])) {
             const outer = poly[0]
@@ -709,7 +684,6 @@
       const cleanText = rawText.replace(/^\uFEFF/, '').trim();
       const parsedZones = [];
 
-      // Case A: Direct GeoJSON FeatureCollection
       if (cleanText.startsWith('{') || cleanText.startsWith('[')) {
         try {
           const obj = JSON.parse(cleanText);
@@ -732,7 +706,6 @@
         } catch (e) {}
       }
 
-      // Case B: Sheet Rows (CSV / TSV / Semicolon)
       const rows = parseDelimitedRows(cleanText);
       for (let r = 0; r < rows.length; r++) {
         const cols = rows[r];
@@ -804,14 +777,12 @@
             if (!isSilent) showToast(`Synced ${zones.length} exact Column F zones from Google Sheet!`);
             return;
           }
-        } catch (e) {
-          console.warn('Fetch attempt failed, trying fallback:', e);
-        }
+        } catch (e) {}
       }
 
       if (zones.length > 0) {
         if (pill) pill.textContent = `${zones.length} Cached Zones`;
-        if (!isSilent) showToast('Using cached Sheet zones (network/CORS blocked live fetch)');
+        if (!isSilent) showToast('Using cached Sheet zones');
       } else {
         if (pill) pill.textContent = 'Sync Failed';
         if (!isSilent) showToast('Could not fetch Sheet CSV — paste CSV in Paste GeoJSON');
@@ -823,8 +794,7 @@
       if (!file) return;
       const reader = new FileReader();
       reader.onload = function (e) {
-        const text = e.target.result;
-        const parsed = parseSheetCSVToZones(text);
+        const parsed = parseSheetCSVToZones(e.target.result);
         if (parsed.length > 0) {
           zones = parsed;
           saveState();
@@ -936,16 +906,31 @@
     }
 
     // =========================================================================
-    // 5. CHECKPOINTS CRUD, GOOGLE MAPS LINK PARSING & RENDERING
+    // 5. SINGLE-LINK GOOGLE MAPS RESOLVER, ZONE AUTO-ASSIGN & CHECKPOINTS
     // =========================================================================
     function getNowStr() {
       const d = new Date();
       return d.toISOString().slice(0, 16).replace('T', ' ');
     }
 
+    function extractPlaceNameFromShareText(raw) {
+      if (!raw) return '';
+      const text = String(raw).trim();
+      const withoutUrl = text.replace(/https?:\/\/\S+/gi, '').trim();
+      if (withoutUrl && !/^-?\d+\.\d+\s*,\s*-?\d+\.\d+$/.test(withoutUrl)) {
+        return withoutUrl.replace(/^[-–—:,|]+|[-–—:,|]+$/g, '').trim();
+      }
+      const placeMatch = text.match(/\/maps\/place\/([^/@?]+)/i);
+      if (placeMatch && placeMatch[1]) {
+        return decodeURIComponent(placeMatch[1].replace(/\+/g, ' ')).trim();
+      }
+      return '';
+    }
+
     function extractCoordsFromText(raw) {
       if (!raw) return null;
-      const text = decodeURIComponent(String(raw)).trim();
+      let text = String(raw).trim();
+      try { text = decodeURIComponent(text); } catch (e) {}
 
       // 1. Google Maps exact pin format: !3dLAT!4dLNG
       const dataPinMatch = text.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/);
@@ -978,88 +963,164 @@
       return null;
     }
 
-    function handleGoogleMapsLinkInput(val, target) {
-      const parsed = extractCoordsFromText(val);
-      if (!parsed) return;
+    async function resolveGoogleMapsInput(rawInput) {
+      const placeName = extractPlaceNameFromShareText(rawInput);
 
-      const lat = Number(parsed.lat.toFixed(6));
-      const lng = Number(parsed.lng.toFixed(6));
-
-      if (target === 'add') {
-        document.getElementById('cpLat').value = lat;
-        document.getElementById('cpLng').value = lng;
-        updateDetectedZonePreview();
-        if (map) map.setView([lat, lng], 14);
-        showToast(`Extracted Google Maps location: ${lat}, ${lng}`);
-      } else if (target === 'relocate') {
-        document.getElementById('relocateNewLat').value = lat;
-        document.getElementById('relocateNewLng').value = lng;
-        showToast(`Extracted new location: ${lat}, ${lng}`);
+      // Direct coordinates or full Google Maps URL
+      const direct = extractCoordsFromText(rawInput);
+      if (direct) {
+        return { lat: Number(direct.lat.toFixed(6)), lng: Number(direct.lng.toFixed(6)), name: placeName };
       }
+
+      // Shortened URL (maps.app.goo.gl or goo.gl/maps) -> try expanding via CORS proxy
+      const urlMatch = rawInput.match(/https?:\/\/(?:maps\.app\.goo\.gl|goo\.gl\/maps|g\.co\/kgs)\/\S+/i);
+      if (urlMatch) {
+        const shortUrl = urlMatch[0];
+        const proxies = [
+          `https://api.allorigins.win/get?url=${encodeURIComponent(shortUrl)}`,
+          `https://corsproxy.io/?${encodeURIComponent(shortUrl)}`
+        ];
+        for (const pUrl of proxies) {
+          try {
+            const res = await fetch(pUrl);
+            if (!res.ok) continue;
+            const body = await res.text();
+            const expanded = extractCoordsFromText(body);
+            if (expanded) {
+              return { lat: Number(expanded.lat.toFixed(6)), lng: Number(expanded.lng.toFixed(6)), name: placeName };
+            }
+          } catch (e) {}
+        }
+      }
+
+      // Fallback: Geocode place text name in Egypt via OpenStreetMap Nominatim
+      if (placeName && placeName.length >= 3) {
+        try {
+          const geoUrl = `https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=eg&q=${encodeURIComponent(placeName)}`;
+          const res = await fetch(geoUrl);
+          if (res.ok) {
+            const data = await res.json();
+            if (Array.isArray(data) && data.length > 0) {
+              return {
+                lat: Number(parseFloat(data[0].lat).toFixed(6)),
+                lng: Number(parseFloat(data[0].lon).toFixed(6)),
+                name: placeName
+              };
+            }
+          }
+        } catch (e) {}
+      }
+
+      return null;
     }
 
-    function handleSmartCoordInput(val) {
-      const parsed = extractCoordsFromText(val);
-      if (parsed) {
-        document.getElementById('cpLat').value = Number(parsed.lat.toFixed(6));
-        document.getElementById('cpLng').value = Number(parsed.lng.toFixed(6));
-      }
-      updateDetectedZonePreview();
-    }
-
-    function handleSmartRelocateCoordInput(val) {
-      const parsed = extractCoordsFromText(val);
-      if (parsed) {
-        document.getElementById('relocateNewLat').value = Number(parsed.lat.toFixed(6));
-        document.getElementById('relocateNewLng').value = Number(parsed.lng.toFixed(6));
-      }
-    }
-
-    function updateDetectedZonePreview() {
-      const lat = parseFloat(document.getElementById('cpLat').value);
-      const lng = parseFloat(document.getElementById('cpLng').value);
+    async function handleSingleLinkInput(val) {
       const label = document.getElementById('detectedZoneLabel');
-      if (isNaN(lat) || isNaN(lng)) {
-        label.textContent = 'Auto Zone Detect';
+      const coordsSpan = document.getElementById('detectedCoordsPreview');
+      if (!val || !val.trim()) {
+        document.getElementById('cpLat').value = '';
+        document.getElementById('cpLng').value = '';
+        document.getElementById('cpAutoName').value = '';
+        label.textContent = 'Paste link to auto-detect Geofence Zone';
+        coordsSpan.textContent = '';
         return;
       }
-      const matched = findZoneForPoint(lat, lng);
-      label.textContent = matched ? `${matched.name} (${matched.city})` : 'Outside Defined Zones';
+
+      label.textContent = 'Detecting location & zone...';
+      const resolved = await resolveGoogleMapsInput(val);
+      if (resolved) {
+        document.getElementById('cpLat').value = resolved.lat;
+        document.getElementById('cpLng').value = resolved.lng;
+        document.getElementById('cpAutoName').value = resolved.name || '';
+        coordsSpan.textContent = `${resolved.lat.toFixed(4)}, ${resolved.lng.toFixed(4)}`;
+
+        const matched = findZoneForPoint(resolved.lat, resolved.lng);
+        label.textContent = matched ? `Zone: ${matched.name} (${matched.city})` : 'Outside Defined Zones';
+        if (map) map.setView([resolved.lat, resolved.lng], 14);
+      } else {
+        label.textContent = 'Click Deploy or paste full link / coordinates';
+        coordsSpan.textContent = '';
+      }
     }
 
-    function handleAddCheckpoint(e) {
-      e.preventDefault();
-      const name = document.getElementById('cpName').value.trim();
-      const lat = parseFloat(document.getElementById('cpLat').value);
-      const lng = parseFloat(document.getElementById('cpLng').value);
-      const type = document.getElementById('cpType').value;
-
-      if (!name || isNaN(lat) || isNaN(lng)) {
-        showToast('Please enter valid checkpoint name and Google Maps coordinates');
-        return;
-      }
+    function deployCheckpointDirect(lat, lng, customName) {
+      const matchedZone = findZoneForPoint(lat, lng);
+      const zoneTag = matchedZone ? `${matchedZone.name} (${matchedZone.city})` : 'Outside Defined Zones';
+      const finalName = customName && customName.trim()
+        ? customName.trim()
+        : (matchedZone ? `${matchedZone.name} Checkpoint` : `Checkpoint (${lat.toFixed(4)}, ${lng.toFixed(4)})`);
 
       const now = getNowStr();
       const newCp = {
         id: 'cp-' + Date.now(),
-        name,
+        name: finalName,
         lat,
         lng,
-        type,
         status: 'active',
         createdAt: now,
         updatedAt: now,
-        history: [{ time: now, action: 'Deployed as Active (Green P)', lat, lng }]
+        history: [{ time: now, action: `Deployed as Active (Green P) in ${zoneTag}`, lat, lng }]
       };
 
       checkpoints.unshift(newCp);
       saveState();
       renderAll();
-      map.setView([lat, lng], 14);
+      if (map) map.setView([lat, lng], 14);
+      showToast(`Deployed in ${zoneTag} (Flashing Green P)!`);
+    }
+
+    async function handleAddCheckpoint(e) {
+      e.preventDefault();
+      const rawInput = document.getElementById('cpGoogleLink').value.trim();
+      if (!rawInput) return;
+
+      let lat = parseFloat(document.getElementById('cpLat').value);
+      let lng = parseFloat(document.getElementById('cpLng').value);
+      let autoName = document.getElementById('cpAutoName').value;
+
+      if (isNaN(lat) || isNaN(lng)) {
+        const btn = document.getElementById('btnDeploySubmit');
+        btn.disabled = true;
+        btn.textContent = 'Resolving Google Maps Location...';
+        const resolved = await resolveGoogleMapsInput(rawInput);
+        btn.disabled = false;
+        btn.innerHTML = `<i data-lucide="shield-check" class="w-4 h-4"></i> Deploy Active Checkpoint (Green P)`;
+        if (window.lucide) window.lucide.createIcons();
+
+        if (!resolved) {
+          showToast('Could not extract coordinates — copy coordinates or full link from Google Maps');
+          return;
+        }
+        lat = resolved.lat;
+        lng = resolved.lng;
+        autoName = resolved.name;
+      }
+
+      deployCheckpointDirect(lat, lng, autoName);
 
       document.getElementById('addCheckpointForm').reset();
-      document.getElementById('detectedZoneLabel').textContent = 'Auto Zone Detect';
-      showToast(`Deployed "${name}" (Active Green P)`);
+      document.getElementById('cpLat').value = '';
+      document.getElementById('cpLng').value = '';
+      document.getElementById('cpAutoName').value = '';
+      document.getElementById('detectedZoneLabel').textContent = 'Paste link to auto-detect Geofence Zone';
+      document.getElementById('detectedCoordsPreview').textContent = '';
+    }
+
+    async function handleRelocateSingleLinkInput(val) {
+      const preview = document.getElementById('relocatePreviewLabel');
+      const resolved = await resolveGoogleMapsInput(val);
+      if (resolved) {
+        document.getElementById('relocateNewLat').value = resolved.lat;
+        document.getElementById('relocateNewLng').value = resolved.lng;
+        const z = findZoneForPoint(resolved.lat, resolved.lng);
+        preview.textContent = z
+          ? `Detected Zone: ${z.name} (${z.city}) — ${resolved.lat}, ${resolved.lng}`
+          : `Outside Zones — ${resolved.lat}, ${resolved.lng}`;
+      } else {
+        document.getElementById('relocateNewLat').value = '';
+        document.getElementById('relocateNewLng').value = '';
+        preview.textContent = '';
+      }
     }
 
     function toggleCheckpointStatus(id) {
@@ -1089,6 +1150,7 @@
       document.getElementById('relocateGoogleLink').value = '';
       document.getElementById('relocateNewLat').value = '';
       document.getElementById('relocateNewLng').value = '';
+      document.getElementById('relocatePreviewLabel').textContent = '';
       openModal('modalRelocate');
     }
 
@@ -1097,21 +1159,37 @@
       toggleMapPickMode('relocate');
     }
 
-    function submitRelocateCheckpoint(e) {
+    async function submitRelocateCheckpoint(e) {
       e.preventDefault();
       const id = document.getElementById('relocateCpId').value;
-      const newLat = parseFloat(document.getElementById('relocateNewLat').value);
-      const newLng = parseFloat(document.getElementById('relocateNewLng').value);
+      const rawLink = document.getElementById('relocateGoogleLink').value.trim();
+      let newLat = parseFloat(document.getElementById('relocateNewLat').value);
+      let newLng = parseFloat(document.getElementById('relocateNewLng').value);
+
+      if ((isNaN(newLat) || isNaN(newLng)) && rawLink) {
+        const resolved = await resolveGoogleMapsInput(rawLink);
+        if (resolved) {
+          newLat = resolved.lat;
+          newLng = resolved.lng;
+        }
+      }
+
       const oldCp = checkpoints.find(c => c.id === id);
-      if (!oldCp || isNaN(newLat) || isNaN(newLng)) return;
+      if (!oldCp || isNaN(newLat) || isNaN(newLng)) {
+        showToast('Please paste a valid new Google Maps link or pick on map');
+        return;
+      }
 
       const now = getNowStr();
+      const newZone = findZoneForPoint(newLat, newLng);
+      const newZoneLabel = newZone ? `${newZone.name} (${newZone.city})` : 'Outside Zones';
+
       // 1. Keep old checkpoint on map as dimmed historical record
       oldCp.status = 'historical';
       oldCp.updatedAt = now;
       oldCp.history.push({
         time: now,
-        action: `Relocated to (${newLat.toFixed(4)}, ${newLng.toFixed(4)}) — Old site dimmed`,
+        action: `Relocated to ${newZoneLabel} (${newLat.toFixed(4)}, ${newLng.toFixed(4)}) — Old site dimmed`,
         lat: oldCp.lat,
         lng: oldCp.lng
       });
@@ -1119,16 +1197,15 @@
       // 2. Create new active green checkpoint at new location
       const movedCp = {
         id: 'cp-' + Date.now(),
-        name: oldCp.name,
+        name: newZone ? `${newZone.name} Checkpoint` : oldCp.name,
         lat: newLat,
         lng: newLng,
-        type: oldCp.type,
         status: 'active',
         createdAt: now,
         updatedAt: now,
         history: [
           ...oldCp.history,
-          { time: now, action: 'Deployed at new relocated coordinates (Active Green P)', lat: newLat, lng: newLng }
+          { time: now, action: `Deployed at new location in ${newZoneLabel} (Active Green P)`, lat: newLat, lng: newLng }
         ]
       };
 
@@ -1137,7 +1214,7 @@
       renderAll();
       closeModal('modalRelocate');
       map.setView([newLat, newLng], 14);
-      showToast(`Relocated "${oldCp.name}" — Old spot dimmed, new spot flashing green!`);
+      showToast(`Relocated to ${newZoneLabel} — Old spot dimmed, new spot flashing green!`);
     }
 
     function deleteCheckpoint(id) {
@@ -1169,7 +1246,7 @@
       filtered.forEach(cp => {
         const isActive = cp.status === 'active';
         const matchedZone = findZoneForPoint(cp.lat, cp.lng);
-        const zoneBadge = matchedZone ? `${matchedZone.name} (${matchedZone.city})` : 'Outside Zones';
+        const zoneBadge = matchedZone ? `${matchedZone.name} (${matchedZone.city})` : 'Outside Defined Zones';
 
         // Map Marker (Flashing Green P + ACTIVE badge vs Dimmed P)
         const icon = L.divIcon({
@@ -1194,7 +1271,7 @@
               <span class="text-[10px] font-mono text-tlb-burgundy/70">${cp.updatedAt}</span>
             </div>
             <p class="font-extrabold text-xs text-tlb-burgundy">${cp.name}</p>
-            <p class="text-[11px] font-semibold text-tlb-orange">Zone: ${zoneBadge}</p>
+            <p class="text-[11px] font-bold text-tlb-orange">Geofence Zone: ${zoneBadge}</p>
             <p class="text-[10px] font-mono text-tlb-burgundy/70">${cp.lat.toFixed(5)}, ${cp.lng.toFixed(5)}</p>
           </div>
         `);
@@ -1215,7 +1292,7 @@
           </div>
 
           <div class="mt-1.5 flex items-center justify-between text-[11px] text-tlb-burgundy/80">
-            <span class="font-semibold text-tlb-orange truncate">${zoneBadge}</span>
+            <span class="font-bold text-tlb-orange truncate">${zoneBadge}</span>
             <span class="font-mono text-[10px]">${cp.lat.toFixed(4)}, ${cp.lng.toFixed(4)}</span>
           </div>
 
@@ -1319,7 +1396,7 @@
     function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
 
     function exportCheckpointsCSV() {
-      const headers = ['ID', 'Name', 'Status', 'Zone', 'City', 'Latitude', 'Longitude', 'Type', 'UpdatedAt'];
+      const headers = ['ID', 'Name', 'Status', 'Zone', 'City', 'Latitude', 'Longitude', 'UpdatedAt'];
       const rows = checkpoints.map(cp => {
         const z = findZoneForPoint(cp.lat, cp.lng);
         return [
@@ -1330,7 +1407,6 @@
           `"${z ? z.city : 'Egypt'}"`,
           cp.lat,
           cp.lng,
-          `"${cp.type}"`,
           cp.updatedAt
         ].join(',');
       });
