@@ -1,99 +1,148 @@
 <!DOCTYPE html>
-<html lang="en" dir="ltr" class="dark">
+<html lang="en" dir="ltr">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Egypt Checkpoints & Geofence Map</title>
+  <title>talabat Ops | Egypt Checkpoints & Geofence Radar</title>
 
-  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <!-- Google Fonts: Poppins (talabat brand font) & JetBrains Mono -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Poppins:ital,wght@0,400;0,500;0,600;0,700;0,800;1,700&display=swap" rel="stylesheet">
 
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
-      darkMode: 'class',
       theme: {
         extend: {
           fontFamily: {
-            sans: ['Inter', 'sans-serif'],
+            sans: ['Poppins', 'sans-serif'],
             mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            tlb: {
+              orange: '#FF5900',
+              orangeHover: '#e04e00',
+              burgundy: '#411517',
+              burgundyLight: '#5a1e21',
+              cream: '#F4EDE3',
+              creamDark: '#e7decb',
+              lime: '#CFFF00',
+            }
           }
         }
       }
     }
   </script>
 
-  <!-- Leaflet 1.9.4 CSS & JS -->
+  <!-- Leaflet 1.9.4 CSS & JS with CDN Fallback -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script>
+    if (typeof L === 'undefined') {
+      document.write('<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css" />');
+      document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"><\/script>');
+    }
+  </script>
 
   <!-- Lucide Icons -->
   <script src="https://unpkg.com/lucide@latest"></script>
 
   <style>
     html, body {
-      height: 100vh;
-      width: 100vw;
+      height: 100%;
       margin: 0;
       padding: 0;
-      overflow: hidden;
-      font-family: 'Inter', sans-serif;
-      background-color: #090d16;
-      color: #f1f5f9;
+      font-family: 'Poppins', sans-serif;
+      background-color: #F4EDE3;
+      color: #411517;
     }
 
-    /* Full-Viewport Map Container */
-    #map {
-      position: fixed;
-      inset: 0;
-      width: 100vw !important;
-      height: 100vh !important;
-      z-index: 1;
-      background-color: #0b1120;
+    /* Custom Scrollbar matching Warm Cream & Burgundy */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #e7decb;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #411517;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #FF5900;
     }
 
-    /* Minimal Scrollbar */
-    ::-webkit-scrollbar { width: 5px; height: 5px; }
-    ::-webkit-scrollbar-track { background: transparent; }
-    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 9999px; }
+    /* Tilted -4.7deg talabat Wordmark Badge */
+    .talabat-logo-tilt {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transform: rotate(-4.7deg);
+      font-family: 'Poppins', sans-serif;
+      font-weight: 800;
+      letter-spacing: -0.04em;
+      user-select: none;
+    }
 
-    /* Glowing Neon Green Marker (Active Checkpoint) */
-    .marker-active {
+    /* Guaranteed Full-Height Map Container */
+    #mapWrapper {
       position: relative;
-      width: 32px;
-      height: 32px;
+      width: 100%;
+      height: 100%;
+      min-height: 600px;
+      background-color: #e7decb;
+      background-image:
+        linear-gradient(to right, rgba(65, 21, 23, 0.06) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(65, 21, 23, 0.06) 1px, transparent 1px);
+      background-size: 36px 36px;
+    }
+
+    #map {
+      position: absolute;
+      inset: 0;
+      width: 100% !important;
+      height: 100% !important;
+      min-height: 600px;
+      z-index: 1;
+    }
+
+    /* Active Checkpoint Marker: Glowing Green Radar Pulse */
+    .marker-active-wrapper {
+      position: relative;
+      width: 34px;
+      height: 34px;
       display: flex;
       align-items: center;
       justify-content: center;
     }
     .marker-active-pulse {
       position: absolute;
-      width: 34px;
-      height: 34px;
+      width: 38px;
+      height: 38px;
       border-radius: 50%;
-      background: rgba(34, 197, 94, 0.45);
+      background: rgba(34, 197, 94, 0.42);
       box-shadow: 0 0 18px rgba(34, 197, 94, 0.9);
-      animation: pulseGlow 1.8s infinite ease-out;
+      animation: radarPulse 1.8s infinite ease-out;
     }
-    .marker-active-dot {
+    .marker-active-core {
       position: relative;
-      width: 16px;
-      height: 16px;
+      width: 18px;
+      height: 18px;
       border-radius: 50%;
       background: #22c55e;
-      border: 2.5px solid #dcfce7;
-      box-shadow: 0 0 12px #22c55e, 0 0 24px #16a34a;
+      border: 3px solid #ffffff;
+      box-shadow: 0 0 12px #22c55e, 0 2px 6px rgba(65, 21, 23, 0.4);
       z-index: 2;
     }
 
-    /* Dimmed Slate Marker (Removed / Relocated Historical Checkpoint) */
-    .marker-historical {
+    /* Removed / Historical Checkpoint Marker: Dimmed Slate Gray with Dashed Ring */
+    .marker-historical-wrapper {
       position: relative;
-      width: 28px;
-      height: 28px;
+      width: 30px;
+      height: 30px;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -101,497 +150,732 @@
     }
     .marker-historical-ring {
       position: absolute;
-      width: 22px;
-      height: 22px;
+      width: 24px;
+      height: 24px;
       border-radius: 50%;
-      border: 1.5px dashed #94a3b8;
+      border: 1.5px dashed #64748b;
+      background: rgba(100, 116, 139, 0.12);
     }
-    .marker-historical-dot {
-      width: 11px;
-      height: 11px;
+    .marker-historical-core {
+      width: 12px;
+      height: 12px;
       border-radius: 50%;
       background: #64748b;
-      border: 2px solid #cbd5e1;
+      border: 2px solid #F4EDE3;
     }
 
-    @keyframes pulseGlow {
-      0% { transform: scale(0.65); opacity: 0.95; }
-      75% { transform: scale(1.85); opacity: 0; }
+    @keyframes radarPulse {
+      0% { transform: scale(0.6); opacity: 0.95; }
+      70% { transform: scale(1.85); opacity: 0; }
       100% { transform: scale(1.85); opacity: 0; }
     }
 
-    /* Dark Popup & Zone Tooltip Styling */
+    /* talabat Branded Leaflet Popups & Zone Tooltips */
     .leaflet-popup-content-wrapper, .leaflet-popup-tip {
-      background: #0f172a !important;
-      color: #f8fafc !important;
-      border: 1px solid #334155;
-      border-radius: 12px !important;
-      font-family: 'Inter', sans-serif !important;
-      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.7) !important;
+      background: #F4EDE3 !important;
+      color: #411517 !important;
+      border: 2px solid #411517;
+      border-radius: 16px !important;
+      font-family: 'Poppins', sans-serif !important;
+      box-shadow: 0 14px 32px rgba(65, 21, 23, 0.25) !important;
     }
     .leaflet-popup-close-button {
-      color: #94a3b8 !important;
-      top: 8px !important;
-      right: 8px !important;
+      color: #411517 !important;
+      font-weight: 700 !important;
+      top: 10px !important;
+      right: 10px !important;
     }
-    .zone-tooltip {
-      background: rgba(15, 23, 42, 0.9) !important;
-      border: 1px solid rgba(99, 102, 241, 0.5) !important;
-      color: #e0e7ff !important;
-      font-family: 'Inter', sans-serif !important;
+    .zone-label-tooltip {
+      background: #411517 !important;
+      border: 1px solid #FF5900 !important;
+      color: #F4EDE3 !important;
+      font-family: 'Poppins', sans-serif !important;
       font-weight: 600;
       font-size: 11px;
-      padding: 3px 8px !important;
-      border-radius: 6px !important;
-      box-shadow: 0 4px 10px rgba(0,0,0,0.45);
-    }
-    /* Move default Leaflet zoom control to bottom-right so it never overlaps left sidebar */
-    .leaflet-top.leaflet-left {
-      top: auto !important;
-      left: auto !important;
-      bottom: 24px !important;
-      right: 16px !important;
+      padding: 2px 8px !important;
+      border-radius: 8px !important;
+      box-shadow: 0 3px 10px rgba(65, 21, 23, 0.3);
     }
   </style>
 </head>
-<body>
+<body class="flex flex-col min-h-screen bg-tlb-cream text-tlb-burgundy">
 
-  <!-- Full-Viewport Interactive Map -->
-  <div id="map"></div>
+  <!-- Signature talabat Top Orange Accent Bar -->
+  <div class="h-1.5 w-full bg-tlb-orange shrink-0 z-40"></div>
 
-  <!-- Interactive Map Pick / Relocate Banner -->
-  <div id="pickBanner" class="hidden fixed top-4 left-1/2 -translate-x-1/2 z-[500] bg-emerald-600 text-white px-4 py-2 rounded-full shadow-2xl flex items-center gap-3 text-xs font-bold border border-emerald-300/40">
-    <i data-lucide="crosshair" class="w-4 h-4 animate-spin"></i>
-    <span id="pickBannerText">Click anywhere on the map to place checkpoint</span>
-    <button onclick="cancelPickMode()" class="px-2.5 py-0.5 rounded-full bg-slate-950/40 hover:bg-slate-950/60 text-[11px]">Cancel</button>
+  <!-- Deep Burgundy Top Navigation Header -->
+  <header class="bg-tlb-burgundy text-tlb-cream px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 shadow-lg sticky top-0 z-30 shrink-0">
+    <!-- Left: Tilted talabat Logo + Title -->
+    <div class="flex items-center gap-3.5">
+      <div class="bg-tlb-orange text-white px-3 py-1 rounded-xl shadow-md">
+        <span class="talabat-logo-tilt text-lg sm:text-xl leading-none">talabat</span>
+      </div>
+      <div class="h-6 w-px bg-tlb-cream/20 hidden sm:block"></div>
+      <div>
+        <div class="flex items-center gap-2">
+          <h1 class="text-sm sm:text-base font-bold text-tlb-cream tracking-tight">
+            Operations & Checkpoints Radar
+          </h1>
+          <!-- Electric Lime #CFFF00 Live Badge on Dark Burgundy -->
+          <span class="inline-flex items-center gap-1.5 text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-tlb-lime text-tlb-burgundy uppercase tracking-wider shadow-sm">
+            <span class="w-1.5 h-1.5 rounded-full bg-tlb-burgundy animate-ping"></span>
+            Live Egypt
+          </span>
+        </div>
+        <p class="text-[11px] text-tlb-cream/70 hidden md:block">
+          Fleet Geofence Zones & Police Checkpoint Relocation Tracker
+        </p>
+      </div>
+    </div>
+
+    <!-- Center: Compact Executive KPI Pills -->
+    <div class="hidden xl:flex items-center gap-2">
+      <div class="bg-tlb-burgundyLight/80 border border-tlb-cream/15 rounded-xl px-3 py-1.5 flex items-center gap-2">
+        <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 shadow-[0_0_8px_#22c55e]"></span>
+        <span class="text-[11px] text-tlb-cream/80 font-medium">Active:</span>
+        <span id="headerKpiActive" class="text-sm font-extrabold text-tlb-lime">0</span>
+      </div>
+
+      <div class="bg-tlb-burgundyLight/80 border border-tlb-cream/15 rounded-xl px-3 py-1.5 flex items-center gap-2">
+        <span class="w-2.5 h-2.5 rounded-full bg-slate-400"></span>
+        <span class="text-[11px] text-tlb-cream/80 font-medium">Removed:</span>
+        <span id="headerKpiHistorical" class="text-sm font-extrabold text-tlb-cream">0</span>
+      </div>
+
+      <div class="bg-tlb-burgundyLight/80 border border-tlb-cream/15 rounded-xl px-3 py-1.5 flex items-center gap-2">
+        <i data-lucide="pentagon" class="w-3.5 h-3.5 text-tlb-orange"></i>
+        <span class="text-[11px] text-tlb-cream/80 font-medium">Zones:</span>
+        <span id="headerKpiZones" class="text-sm font-extrabold text-tlb-lime">49</span>
+      </div>
+    </div>
+
+    <!-- Right: Action Buttons -->
+    <div class="flex items-center gap-2">
+      <button id="btnPickMode" onclick="togglePickMode('add')" class="px-3.5 py-2 rounded-xl bg-tlb-orange hover:bg-tlb-orangeHover text-white text-xs font-bold flex items-center gap-1.5 transition shadow-md">
+        <i data-lucide="map-pin-plus" class="w-4 h-4"></i>
+        <span>+ Add Checkpoint</span>
+      </button>
+
+      <button onclick="openImportZonesModal()" class="px-3 py-2 rounded-xl bg-tlb-cream/10 hover:bg-tlb-cream/20 border border-tlb-cream/20 text-tlb-cream text-xs font-semibold flex items-center gap-1.5 transition">
+        <i data-lucide="layers" class="w-4 h-4 text-tlb-lime"></i>
+        <span class="hidden sm:inline">Import Zones</span>
+      </button>
+
+      <button onclick="toggleZonesVisibility()" id="btnToggleZones" class="px-3 py-2 rounded-xl bg-tlb-cream/10 hover:bg-tlb-cream/20 border border-tlb-cream/20 text-tlb-cream text-xs font-semibold flex items-center gap-1.5 transition" title="Show or Hide Geofence Polygons">
+        <i data-lucide="eye" class="w-4 h-4 text-tlb-orange"></i>
+        <span class="hidden md:inline" id="btnToggleZonesLabel">Zones: ON</span>
+      </button>
+
+      <button onclick="openBackupModal()" class="p-2 rounded-xl bg-tlb-cream/10 hover:bg-tlb-cream/20 border border-tlb-cream/20 text-tlb-cream transition" title="Export JSON / CSV">
+        <i data-lucide="download" class="w-4 h-4"></i>
+      </button>
+    </div>
+  </header>
+
+  <!-- Interactive Map Pick / Relocate Banner (Orange #FF5900 with Lime #CFFF00 Accent) -->
+  <div id="pickModeBanner" class="hidden bg-tlb-orange text-white px-4 py-2 text-center text-xs sm:text-sm font-bold flex items-center justify-center gap-3 shadow-md z-30">
+    <span class="px-2 py-0.5 rounded bg-tlb-burgundy text-tlb-lime text-[10px] uppercase tracking-wider">Map Target</span>
+    <span id="pickModeText">Click anywhere on the Egypt map to drop the new checkpoint...</span>
+    <button onclick="cancelPickMode()" class="px-2.5 py-1 rounded-lg bg-tlb-burgundy hover:bg-tlb-burgundyLight text-tlb-cream text-xs font-semibold">Cancel</button>
   </div>
 
-  <!-- Collapsible Sleek Left Sidebar (Max Width 340px) -->
-  <aside id="sidebar" class="fixed top-3 left-3 bottom-3 w-[calc(100vw-24px)] max-w-[340px] z-[400] bg-slate-950/92 backdrop-blur-xl border border-slate-800/90 rounded-2xl shadow-2xl flex flex-col transition-transform duration-300">
+  <!-- Main Workspace: Warm Cream Left Drawer + Full-Bleed Map -->
+  <main class="flex-1 flex flex-col lg:flex-row overflow-hidden relative">
 
-    <!-- Sidebar Header -->
-    <div class="px-3.5 py-3 border-b border-slate-800/90 flex items-center justify-between gap-2 shrink-0">
-      <div class="flex items-center gap-2.5">
-        <div class="w-8 h-8 rounded-xl bg-emerald-500/15 border border-emerald-500/40 flex items-center justify-center text-emerald-400">
-          <i data-lucide="radar" class="w-4 h-4"></i>
+    <!-- Left Warm Cream (#F4EDE3) Operations Drawer -->
+    <aside id="leftDrawer" class="w-full lg:w-[400px] xl:w-[420px] bg-tlb-cream border-b lg:border-b-0 lg:border-r-2 border-tlb-burgundy/15 flex flex-col shrink-0 lg:h-[calc(100vh-64px)] z-20 transition-all">
+
+      <!-- Mobile / Compact KPI Strip -->
+      <div class="grid grid-cols-3 gap-2 p-3 bg-tlb-creamDark/60 border-b border-tlb-burgundy/10">
+        <div class="bg-tlb-burgundy text-tlb-cream rounded-xl p-2.5 text-center shadow-sm">
+          <p class="text-[10px] uppercase tracking-wider text-tlb-cream/75 font-semibold">Active</p>
+          <p id="kpiActive" class="text-lg font-extrabold text-tlb-lime leading-tight">0</p>
         </div>
-        <div>
-          <h1 class="text-sm font-bold text-white leading-tight">Egypt Checkpoints</h1>
-          <div class="flex items-center gap-2 text-[11px] mt-0.5">
-            <span class="text-emerald-400 font-semibold" id="statActive">0 Active</span>
-            <span class="text-slate-600">•</span>
-            <span class="text-slate-400" id="statHistorical">0 Off</span>
-            <span class="text-slate-600">•</span>
-            <span class="text-indigo-400" id="statZones">49 Zones</span>
+        <div class="bg-tlb-cream border border-tlb-burgundy/20 rounded-xl p-2.5 text-center">
+          <p class="text-[10px] uppercase tracking-wider text-tlb-burgundy/70 font-semibold">Removed</p>
+          <p id="kpiHistorical" class="text-lg font-extrabold text-slate-600 leading-tight">0</p>
+        </div>
+        <div class="bg-tlb-cream border border-tlb-burgundy/20 rounded-xl p-2.5 text-center">
+          <p class="text-[10px] uppercase tracking-wider text-tlb-burgundy/70 font-semibold">Zones</p>
+          <p id="kpiZones" class="text-lg font-extrabold text-tlb-orange leading-tight">49</p>
+        </div>
+      </div>
+
+      <!-- Collapsible Quick Add Checkpoint Form -->
+      <div class="border-b border-tlb-burgundy/15 bg-tlb-cream">
+        <button type="button" onclick="toggleAddFormDrawer()" class="w-full px-4 py-2.5 flex items-center justify-between text-xs font-bold text-tlb-burgundy hover:bg-tlb-creamDark/50 transition">
+          <span class="flex items-center gap-2">
+            <span class="w-5 h-5 rounded-lg bg-tlb-orange text-white flex items-center justify-center">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+            </span>
+            <span>Log Checkpoint Coordinates</span>
+          </span>
+          <i id="formDrawerChevron" data-lucide="chevron-down" class="w-4 h-4 text-tlb-burgundy/70 transition-transform"></i>
+        </button>
+
+        <form id="checkpointForm" onsubmit="handleCheckpointSubmit(event)" class="px-4 pb-3.5 pt-1 space-y-2.5 text-xs">
+          <div>
+            <label class="block text-[11px] font-semibold text-tlb-burgundy/80 mb-1">Checkpoint Name / Landmark *</label>
+            <input type="text" id="cpName" required placeholder="e.g. Ring Road - Maadi Exit" class="w-full bg-white/80 border border-tlb-burgundy/25 rounded-xl px-3 py-2 text-tlb-burgundy placeholder-tlb-burgundy/40 focus:outline-none focus:border-tlb-orange">
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[11px] font-semibold text-tlb-burgundy/80 mb-1">Latitude *</label>
+              <input type="number" step="any" id="cpLat" required oninput="updateDetectedZonePreview()" placeholder="30.0444" class="w-full bg-white/80 border border-tlb-burgundy/25 rounded-xl px-3 py-1.5 text-tlb-burgundy font-mono focus:outline-none focus:border-tlb-orange">
+            </div>
+
+            <div>
+              <label class="block text-[11px] font-semibold text-tlb-burgundy/80 mb-1">Longitude *</label>
+              <input type="number" step="any" id="cpLng" required oninput="updateDetectedZonePreview()" placeholder="31.2357" class="w-full bg-white/80 border border-tlb-burgundy/25 rounded-xl px-3 py-1.5 text-tlb-burgundy font-mono focus:outline-none focus:border-tlb-orange">
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[11px] font-semibold text-tlb-burgundy/80 mb-1">Type</label>
+              <select id="cpType" class="w-full bg-white/80 border border-tlb-burgundy/25 rounded-xl px-2.5 py-1.5 text-tlb-burgundy focus:outline-none focus:border-tlb-orange">
+                <option value="Fixed Ambush">Fixed Ambush</option>
+                <option value="Mobile Patrol">Mobile Patrol</option>
+                <option value="Highway Toll">Highway Toll</option>
+                <option value="Inspection Point">Inspection Point</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-[11px] font-semibold text-tlb-burgundy/80 mb-1">Status</label>
+              <select id="cpStatus" class="w-full bg-white/80 border border-tlb-burgundy/25 rounded-xl px-2.5 py-1.5 text-tlb-burgundy font-semibold focus:outline-none focus:border-tlb-orange">
+                <option value="active">🟢 Active (Green)</option>
+                <option value="historical">⚫ Removed (Dimmed)</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Auto-Matched talabat Geofence Pill -->
+          <div class="bg-tlb-burgundy text-tlb-cream rounded-xl px-3 py-1.5 flex items-center justify-between text-[11px]">
+            <span class="text-tlb-cream/75">Detected Zone:</span>
+            <span id="detectedZoneLabel" class="font-bold text-tlb-lime">Click map or type coords</span>
+          </div>
+
+          <div>
+            <input type="text" id="cpNotes" placeholder="Notes (e.g. Shift timing, detour impact...)" class="w-full bg-white/80 border border-tlb-burgundy/25 rounded-xl px-3 py-1.5 text-tlb-burgundy placeholder-tlb-burgundy/40 focus:outline-none focus:border-tlb-orange">
+          </div>
+
+          <div class="flex items-center gap-2 pt-0.5">
+            <button type="button" onclick="resetCheckpointForm()" class="px-3 py-2 rounded-xl bg-tlb-creamDark hover:bg-tlb-burgundy/15 text-tlb-burgundy font-semibold transition">
+              Clear
+            </button>
+            <button type="submit" class="flex-1 py-2 px-4 rounded-xl bg-tlb-orange hover:bg-tlb-orangeHover text-white font-bold shadow-md transition">
+              Save on Map
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Search & Filter Bar -->
+      <div class="p-3 border-b border-tlb-burgundy/15 space-y-2 bg-tlb-creamDark/40">
+        <div class="grid grid-cols-2 gap-2">
+          <select id="filterCitySelect" onchange="onCityFilterChange()" class="bg-white/85 border border-tlb-burgundy/20 rounded-xl px-2.5 py-1.5 text-xs text-tlb-burgundy font-medium focus:outline-none focus:border-tlb-orange">
+            <option value="">All Cities</option>
+          </select>
+
+          <select id="filterZoneSelect" onchange="onZoneFilterChange()" class="bg-white/85 border border-tlb-burgundy/20 rounded-xl px-2.5 py-1.5 text-xs text-tlb-burgundy font-medium focus:outline-none focus:border-tlb-orange">
+            <option value="">All 49 Zones</option>
+          </select>
+        </div>
+
+        <div class="relative">
+          <input type="text" id="searchInput" oninput="renderCheckpointsList()" placeholder="Search checkpoint or zone..." class="w-full bg-white/85 border border-tlb-burgundy/20 rounded-xl pl-8 pr-3 py-1.5 text-xs text-tlb-burgundy placeholder-tlb-burgundy/45 focus:outline-none focus:border-tlb-orange">
+          <i data-lucide="search" class="w-3.5 h-3.5 text-tlb-burgundy/50 absolute left-2.5 top-2"></i>
+        </div>
+
+        <!-- Status Filter Pills -->
+        <div class="grid grid-cols-3 gap-1 bg-tlb-creamDark p-1 rounded-xl text-[11px] font-bold">
+          <button type="button" id="tab-all" onclick="setStatusFilter('all')" class="py-1 rounded-lg bg-tlb-burgundy text-tlb-cream transition">
+            All
+          </button>
+          <button type="button" id="tab-active" onclick="setStatusFilter('active')" class="py-1 rounded-lg text-tlb-burgundy/70 hover:text-tlb-burgundy transition">
+            🟢 Active
+          </button>
+          <button type="button" id="tab-historical" onclick="setStatusFilter('historical')" class="py-1 rounded-lg text-tlb-burgundy/70 hover:text-tlb-burgundy transition">
+            ⚫ Removed
+          </button>
+        </div>
+
+        <div class="flex items-center justify-between text-[11px] text-tlb-burgundy/70">
+          <span id="listCountLabel" class="font-medium">Showing 0 checkpoints</span>
+          <button id="btnClearSamples" onclick="clearSampleData()" class="text-tlb-orange hover:underline font-semibold hidden">
+            Clear Sample Pins
+          </button>
+        </div>
+      </div>
+
+      <!-- Scrollable Checkpoint Feed -->
+      <div id="checkpointsList" class="flex-1 overflow-y-auto p-3 space-y-2.5 min-h-[240px]">
+        <!-- Populated dynamically -->
+      </div>
+    </aside>
+
+    <!-- Right Full-Bleed Interactive Map -->
+    <section class="flex-1 flex flex-col min-h-[600px] lg:h-[calc(100vh-64px)] relative">
+      <div id="mapWrapper">
+        <div id="map"></div>
+
+        <!-- Top-Left Floating Drawer Toggle Button -->
+        <button onclick="toggleSidebarDrawer()" class="absolute top-3 left-14 z-[400] bg-tlb-burgundy hover:bg-tlb-burgundyLight text-tlb-cream border border-tlb-orange/50 rounded-xl px-3 py-2 shadow-xl flex items-center gap-1.5 text-xs font-bold transition">
+          <i data-lucide="panel-left" class="w-4 h-4 text-tlb-lime"></i>
+          <span id="sidebarToggleText">Hide Panel</span>
+        </button>
+
+        <!-- Top-Right Floating Map Style Switcher & Layer Controls -->
+        <div class="absolute top-3 right-3 z-[400] flex flex-col sm:flex-row items-end sm:items-center gap-2">
+          <!-- Map Tile Switcher -->
+          <div class="bg-tlb-burgundy text-tlb-cream border border-tlb-orange/50 rounded-xl px-3 py-1.5 shadow-xl flex items-center gap-2">
+            <i data-lucide="map" class="w-3.5 h-3.5 text-tlb-lime"></i>
+            <label for="tileLayerSelect" class="text-[11px] font-semibold text-tlb-cream/85">Map:</label>
+            <select id="tileLayerSelect" onchange="switchTileLayer(this.value)" class="bg-tlb-burgundyLight border border-tlb-cream/20 text-tlb-cream text-xs font-semibold rounded-lg px-2 py-1 focus:outline-none focus:border-tlb-orange">
+              <option value="voyager">CartoDB Voyager (Clean)</option>
+              <option value="dark">CartoDB Dark Matter</option>
+              <option value="osm">OpenStreetMap</option>
+              <option value="satellite">Esri World Satellite</option>
+            </select>
+          </div>
+
+          <!-- Historical Toggle & Egypt Reset -->
+          <div class="bg-tlb-cream/95 text-tlb-burgundy border-2 border-tlb-burgundy rounded-xl px-3 py-1.5 shadow-xl flex items-center gap-3 text-xs font-bold">
+            <label class="flex items-center gap-1.5 cursor-pointer select-none">
+              <input type="checkbox" id="chkShowHistorical" checked onchange="renderCheckpoints()" class="accent-tlb-orange rounded">
+              <span>Show Removed</span>
+            </label>
+            <button onclick="resetEgyptView()" class="text-tlb-orange hover:underline border-l border-tlb-burgundy/20 pl-2.5">
+              Egypt View
+            </button>
+          </div>
+        </div>
+
+        <!-- Bottom-Left Floating talabat Branded Legend -->
+        <div class="absolute bottom-4 left-4 z-[400] bg-tlb-burgundy/95 text-tlb-cream border border-tlb-orange/60 rounded-2xl px-4 py-3 shadow-2xl text-xs space-y-2 max-w-xs">
+          <div class="flex items-center justify-between border-b border-tlb-cream/15 pb-1.5">
+            <span class="font-bold text-tlb-lime text-[11px] uppercase tracking-wider">Map Key</span>
+            <span class="talabat-logo-tilt text-[11px] bg-tlb-orange text-white px-1.5 py-0.2 rounded">talabat</span>
+          </div>
+          <div class="flex items-center gap-2.5">
+            <span class="w-3 h-3 rounded-full bg-emerald-500 shadow-[0_0_10px_#22c55e] border border-white inline-block shrink-0"></span>
+            <span class="font-medium">Active Checkpoint (Unchanged)</span>
+          </div>
+          <div class="flex items-center gap-2.5 text-tlb-cream/75">
+            <span class="w-3 h-3 rounded-full bg-slate-500 border border-dashed border-tlb-cream inline-block shrink-0"></span>
+            <span>Removed / Relocated (Saved History)</span>
+          </div>
+          <div class="flex items-center gap-2.5 text-tlb-cream/90">
+            <span class="w-3.5 h-3.5 rounded bg-tlb-orange/25 border-2 border-tlb-orange inline-block shrink-0"></span>
+            <span>talabat Delivery Geofence Zone</span>
           </div>
         </div>
       </div>
-
-      <div class="flex items-center gap-1">
-        <button onclick="openModal('zonesModal')" class="px-2 py-1.5 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-500/35 text-indigo-300 text-[11px] font-semibold flex items-center gap-1 transition" title="Import GeoJSON or Google Sheet Zones">
-          <i data-lucide="layers" class="w-3.5 h-3.5"></i>
-          <span>Import GeoJSON</span>
-        </button>
-        <button onclick="toggleSidebar()" class="p-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-400 hover:text-white transition" title="Collapse Sidebar">
-          <i data-lucide="panel-left-close" class="w-4 h-4"></i>
-        </button>
-      </div>
-    </div>
-
-    <!-- Minimal Quick-Add Bar -->
-    <form onsubmit="handleQuickAdd(event)" class="p-3 border-b border-slate-800/90 space-y-2 bg-slate-900/50 shrink-0">
-      <div class="flex items-center justify-between">
-        <span class="text-[11px] font-semibold text-slate-300 uppercase tracking-wider">Quick Add Checkpoint</span>
-        <button type="button" onclick="startPickMode('add')" class="text-[11px] font-semibold text-emerald-400 hover:text-emerald-300 flex items-center gap-1">
-          <i data-lucide="map-pin" class="w-3 h-3"></i>
-          <span>Pick on Map</span>
-        </button>
-      </div>
-
-      <div class="grid grid-cols-1 gap-1.5">
-        <input type="text" id="inputCoords" required oninput="previewMatchedZone()" placeholder="Coordinates: e.g. 30.0444, 31.2357" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-white font-mono placeholder-slate-500 focus:outline-none focus:border-emerald-500">
-        <input type="text" id="inputLabel" placeholder="Checkpoint Name / Note (optional)" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500">
-      </div>
-
-      <div class="flex items-center justify-between gap-2 pt-0.5">
-        <span id="matchedZoneText" class="text-[11px] text-slate-500 truncate">Auto-detects Egypt zone</span>
-        <button type="submit" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shrink-0 shadow-md shadow-emerald-600/20 transition">
-          + Add Active
-        </button>
-      </div>
-    </form>
-
-    <!-- Filter Pill Bar & Search -->
-    <div class="p-2.5 border-b border-slate-800/90 space-y-2 shrink-0">
-      <div class="grid grid-cols-3 gap-1 bg-slate-900 p-1 rounded-xl border border-slate-800 text-[11px] font-semibold">
-        <button type="button" id="pill-all" onclick="setFilter('all')" class="py-1 rounded-lg bg-slate-800 text-white transition">
-          All
-        </button>
-        <button type="button" id="pill-active" onclick="setFilter('active')" class="py-1 rounded-lg text-slate-400 hover:text-emerald-400 transition">
-          Active (Green)
-        </button>
-        <button type="button" id="pill-historical" onclick="setFilter('historical')" class="py-1 rounded-lg text-slate-400 hover:text-slate-200 transition">
-          Historical (Off)
-        </button>
-      </div>
-
-      <div class="relative">
-        <input type="text" id="searchBox" oninput="renderSidebarList()" placeholder="Filter by name, zone, or city..." class="w-full bg-slate-900/90 border border-slate-800 rounded-lg pl-7 pr-2.5 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500">
-        <i data-lucide="search" class="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-2"></i>
-      </div>
-    </div>
-
-    <!-- Scrollable Checkpoints List -->
-    <div id="checkpointList" class="flex-1 overflow-y-auto p-2.5 space-y-2">
-      <!-- Populated dynamically -->
-    </div>
-
-    <!-- Footer Utility Bar -->
-    <div class="px-3 py-2 border-t border-slate-800/90 bg-slate-900/60 flex items-center justify-between text-[11px] shrink-0 rounded-b-2xl">
-      <button onclick="exportJSON()" class="text-slate-300 hover:text-emerald-400 font-semibold flex items-center gap-1 transition">
-        <i data-lucide="download" class="w-3.5 h-3.5"></i>
-        <span>Export JSON</span>
-      </button>
-      <button onclick="openModal('clearModal')" class="text-slate-400 hover:text-rose-400 font-medium flex items-center gap-1 transition">
-        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-        <span>Clear / Reset</span>
-      </button>
-    </div>
-  </aside>
-
-  <!-- Floating Re-Open Sidebar Button (Visible when collapsed) -->
-  <button id="btnOpenSidebar" onclick="toggleSidebar()" class="hidden fixed top-3 left-3 z-[400] bg-slate-950/95 hover:bg-slate-900 border border-slate-700 text-white px-3 py-2 rounded-xl shadow-2xl flex items-center gap-2 text-xs font-bold backdrop-blur-md">
-    <i data-lucide="panel-left-open" class="w-4 h-4 text-emerald-400"></i>
-    <span>Checkpoints</span>
-  </button>
-
-  <!-- Floating Top-Right Map Style & Geofence Toggle Controls -->
-  <div class="fixed top-3 right-3 z-[400] flex flex-wrap items-center justify-end gap-2">
-    <!-- Map Style Switcher -->
-    <div class="bg-slate-950/92 border border-slate-800 rounded-xl px-2.5 py-1.5 shadow-xl backdrop-blur-xl flex items-center gap-2">
-      <i data-lucide="map" class="w-3.5 h-3.5 text-emerald-400"></i>
-      <select id="mapStyleSelect" onchange="changeMapStyle(this.value)" class="bg-transparent text-xs font-semibold text-slate-200 focus:outline-none cursor-pointer">
-        <option value="dark" class="bg-slate-900">Dark Matter</option>
-        <option value="voyager" class="bg-slate-900">Voyager Light</option>
-        <option value="osm" class="bg-slate-900">OpenStreetMap</option>
-        <option value="satellite" class="bg-slate-900">Esri Satellite</option>
-      </select>
-    </div>
-
-    <!-- Geofence Polygons Toggle Switch -->
-    <label class="bg-slate-950/92 border border-slate-800 rounded-xl px-3 py-1.5 shadow-xl backdrop-blur-xl flex items-center gap-2 cursor-pointer select-none text-xs font-semibold text-slate-200">
-      <input type="checkbox" id="toggleZones" checked onchange="renderZonesLayer()" class="accent-indigo-500 w-3.5 h-3.5 rounded cursor-pointer">
-      <span>Geofence Zones</span>
-    </label>
-
-    <!-- Reset Egypt View Button -->
-    <button onclick="fitEgyptBounds()" class="bg-slate-950/92 hover:bg-slate-900 border border-slate-800 rounded-xl px-2.5 py-1.5 shadow-xl backdrop-blur-xl text-xs font-semibold text-sky-400 transition" title="Center Map on Egypt">
-      Egypt
-    </button>
-  </div>
-
-  <!-- Minimal Bottom-Left Legend (Shifts right when sidebar is open on desktop) -->
-  <div id="mapLegend" class="hidden sm:flex fixed bottom-4 left-[365px] z-[350] bg-slate-950/90 border border-slate-800/90 rounded-xl px-3 py-2 shadow-xl backdrop-blur-md items-center gap-4 text-[11px] transition-all duration-300">
-    <div class="flex items-center gap-1.5 text-slate-200 font-medium">
-      <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 shadow-[0_0_8px_#22c55e]"></span>
-      <span>Active</span>
-    </div>
-    <div class="flex items-center gap-1.5 text-slate-400">
-      <span class="w-2.5 h-2.5 rounded-full bg-slate-600 border border-dashed border-slate-300"></span>
-      <span>Historical (Off)</span>
-    </div>
-    <div class="flex items-center gap-1.5 text-indigo-300">
-      <span class="w-3 h-3 rounded bg-indigo-500/25 border border-indigo-400"></span>
-      <span>Geofence Zone</span>
-    </div>
-  </div>
-
-  <!-- Modal 1: Relocate Checkpoint -->
-  <div id="relocateModal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-[550] hidden items-center justify-center p-4">
-    <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-sm w-full p-4 shadow-2xl space-y-3">
-      <div class="flex items-center justify-between border-b border-slate-800 pb-2.5">
-        <h3 class="text-sm font-bold text-white flex items-center gap-2">
-          <i data-lucide="move" class="w-4 h-4 text-amber-400"></i>
-          Relocate Checkpoint
-        </h3>
-        <button onclick="closeModal('relocateModal')" class="text-slate-400 hover:text-white">
-          <i data-lucide="x" class="w-4 h-4"></i>
-        </button>
-      </div>
-
-      <p class="text-xs text-slate-300 leading-relaxed">
-        The old position will stay on the map as a <b>Dimmed Historical</b> marker, and a new <b>Glowing Green</b> marker will be placed at the new coordinates.
-      </p>
-
-      <form onsubmit="submitRelocation(event)" class="space-y-2.5 text-xs">
-        <input type="hidden" id="relocateId" />
-        <div>
-          <label class="block text-slate-400 mb-1">New Coordinates (Lat, Lng) *</label>
-          <input type="text" id="relocateCoordsInput" required placeholder="e.g. 30.0550, 31.2420" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-white font-mono focus:outline-none focus:border-emerald-500">
-        </div>
-
-        <button type="button" onclick="pickRelocationFromMap()" class="w-full py-1.5 px-3 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-400 font-semibold flex items-center justify-center gap-1.5 transition">
-          <i data-lucide="crosshair" class="w-3.5 h-3.5"></i>
-          Click New Spot on Map
-        </button>
-
-        <div>
-          <label class="block text-slate-400 mb-1">New Label / Note (optional)</label>
-          <input type="text" id="relocateNoteInput" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-white focus:outline-none focus:border-emerald-500">
-        </div>
-
-        <div class="flex justify-end gap-2 pt-2 border-t border-slate-800">
-          <button type="button" onclick="closeModal('relocateModal')" class="px-3 py-1.5 rounded-lg bg-slate-800 text-slate-300">Cancel</button>
-          <button type="submit" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold">Confirm Move</button>
-        </div>
-      </form>
-    </div>
-  </div>
-
-  <!-- Modal 2: Import GeoJSON / Sheet Zones -->
-  <div id="zonesModal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-[550] hidden items-center justify-center p-4">
-    <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-lg w-full p-4 shadow-2xl space-y-3">
-      <div class="flex items-center justify-between border-b border-slate-800 pb-2.5">
-        <h3 class="text-sm font-bold text-white flex items-center gap-2">
-          <i data-lucide="layers" class="w-4 h-4 text-indigo-400"></i>
-          Import GeoJSON / Google Sheet Zones
-        </h3>
-        <button onclick="closeModal('zonesModal')" class="text-slate-400 hover:text-white">
-          <i data-lucide="x" class="w-4 h-4"></i>
-        </button>
-      </div>
-
-      <p class="text-xs text-slate-300">
-        Paste a <b>GeoJSON FeatureCollection</b> or rows copied directly from your Google Sheet (<code class="text-emerald-400">ID | Zone Name | City | Geo ID | Active | GeoJSON</code>) to draw exact polygon boundaries:
-      </p>
-
-      <textarea id="zonesPasteInput" rows="6" placeholder="Paste GeoJSON or Sheet rows here..." class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white font-mono focus:outline-none focus:border-indigo-500"></textarea>
-
-      <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-800">
-        <button type="button" onclick="resetDefaultZones()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold">
-          Restore 49 Default Zones
-        </button>
-        <div class="flex items-center gap-2">
-          <button type="button" onclick="closeModal('zonesModal')" class="px-3 py-1.5 rounded-lg bg-slate-800 text-slate-300 text-xs">Cancel</button>
-          <button type="button" onclick="importZonesFromText()" class="px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold">Apply Zones</button>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Modal 3: Clear / Reset Data -->
-  <div id="clearModal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-[550] hidden items-center justify-center p-4">
-    <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-sm w-full p-4 shadow-2xl space-y-3">
-      <h3 class="text-sm font-bold text-white">Manage Saved Checkpoints</h3>
-      <p class="text-xs text-slate-400">Choose whether to clear all checkpoints or restore the initial demo checkpoints:</p>
-      <div class="space-y-2 pt-1 text-xs">
-        <button onclick="clearAllCheckpoints()" class="w-full py-2 px-3 rounded-lg bg-rose-600/20 hover:bg-rose-600/30 border border-rose-500/40 text-rose-300 font-bold">
-          Clear All Checkpoints (Empty Map)
-        </button>
-        <button onclick="restoreDemoCheckpoints()" class="w-full py-2 px-3 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold">
-          Restore Sample Checkpoints
-        </button>
-        <button onclick="closeModal('clearModal')" class="w-full py-1.5 text-slate-400 hover:text-white">
-          Cancel
-        </button>
-      </div>
-    </div>
-  </div>
+    </section>
+  </main>
 
   <!-- Toast Notification -->
-  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-[600] translate-y-20 opacity-0 transition-all duration-300 bg-slate-900 border border-slate-700 text-white px-4 py-2 rounded-full shadow-2xl flex items-center gap-2 text-xs font-semibold">
-    <span id="toastDot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
-    <span id="toastText"></span>
+  <div id="toast" class="fixed bottom-5 right-5 z-[600] transform translate-y-24 opacity-0 transition-all duration-300 bg-tlb-burgundy border-2 border-tlb-orange text-tlb-cream px-4 py-3 rounded-2xl shadow-2xl flex items-center gap-2.5 text-xs font-bold">
+    <span id="toastDot" class="w-2.5 h-2.5 rounded-full bg-tlb-lime"></span>
+    <span id="toastMsg"></span>
+  </div>
+
+  <!-- Modal 1: Relocate Checkpoint (Preserves Dimmed Old Pin + Creates Active New Pin) -->
+  <div id="relocateModal" class="fixed inset-0 bg-tlb-burgundy/75 backdrop-blur-sm z-[500] hidden items-center justify-center p-4">
+    <div class="bg-tlb-cream text-tlb-burgundy border-2 border-tlb-burgundy rounded-2xl max-w-md w-full overflow-hidden shadow-2xl">
+      <div class="h-1.5 w-full bg-tlb-orange"></div>
+      <div class="p-5 space-y-4">
+        <div class="flex items-center justify-between border-b border-tlb-burgundy/15 pb-3">
+          <h3 class="text-base font-extrabold flex items-center gap-2">
+            <i data-lucide="move" class="w-5 h-5 text-tlb-orange"></i>
+            Relocate Checkpoint
+          </h3>
+          <button onclick="closeModal('relocateModal')" class="text-tlb-burgundy/60 hover:text-tlb-burgundy">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
+
+        <div class="bg-tlb-burgundy text-tlb-cream rounded-xl p-3 text-xs space-y-1">
+          <p class="font-bold text-tlb-lime">Automatic Relocation Memory:</p>
+          <p>1. Old location (<span id="relocateOldCoords" class="font-mono text-tlb-lime"></span>) stays on the map as a <b>Dimmed Removed Marker</b>.</p>
+          <p>2. A new <b>Glowing Green Active Marker</b> is deployed at the new coordinates.</p>
+        </div>
+
+        <form onsubmit="confirmRelocateCheckpoint(event)" class="space-y-3 text-xs">
+          <input type="hidden" id="relocateSourceId" />
+
+          <div>
+            <label class="block font-bold mb-1">Checkpoint Name</label>
+            <input type="text" id="relocateNewName" required class="w-full bg-white border border-tlb-burgundy/25 rounded-xl px-3 py-2 text-tlb-burgundy focus:outline-none focus:border-tlb-orange">
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block font-bold mb-1">New Latitude *</label>
+              <input type="number" step="any" id="relocateNewLat" required placeholder="30.0500" class="w-full bg-white border border-tlb-burgundy/25 rounded-xl px-3 py-2 font-mono focus:outline-none focus:border-tlb-orange">
+            </div>
+            <div>
+              <label class="block font-bold mb-1">New Longitude *</label>
+              <input type="number" step="any" id="relocateNewLng" required placeholder="31.2400" class="w-full bg-white border border-tlb-burgundy/25 rounded-xl px-3 py-2 font-mono focus:outline-none focus:border-tlb-orange">
+            </div>
+          </div>
+
+          <button type="button" onclick="pickRelocateOnMap()" class="w-full py-2 px-3 rounded-xl bg-tlb-burgundy hover:bg-tlb-burgundyLight text-tlb-lime font-bold flex items-center justify-center gap-2 transition">
+            <i data-lucide="crosshair" class="w-4 h-4"></i>
+            Pick New Location Directly on Map
+          </button>
+
+          <div>
+            <label class="block font-bold mb-1">Relocation Note</label>
+            <input type="text" id="relocateNote" placeholder="e.g. Unit shifted 1km north to main bridge" class="w-full bg-white border border-tlb-burgundy/25 rounded-xl px-3 py-2 focus:outline-none focus:border-tlb-orange">
+          </div>
+
+          <div class="flex justify-end gap-2 pt-2 border-t border-tlb-burgundy/15">
+            <button type="button" onclick="closeModal('relocateModal')" class="px-4 py-2 rounded-xl bg-tlb-creamDark font-semibold">Cancel</button>
+            <button type="submit" class="px-4 py-2 rounded-xl bg-tlb-orange hover:bg-tlb-orangeHover text-white font-bold">Confirm Relocation</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 2: Checkpoint Movement History Log -->
+  <div id="historyModal" class="fixed inset-0 bg-tlb-burgundy/75 backdrop-blur-sm z-[500] hidden items-center justify-center p-4">
+    <div class="bg-tlb-cream text-tlb-burgundy border-2 border-tlb-burgundy rounded-2xl max-w-lg w-full overflow-hidden shadow-2xl">
+      <div class="h-1.5 w-full bg-tlb-orange"></div>
+      <div class="p-5 space-y-4">
+        <div class="flex items-center justify-between border-b border-tlb-burgundy/15 pb-3">
+          <div>
+            <h3 id="historyModalTitle" class="text-base font-extrabold">Checkpoint History Log</h3>
+            <p id="historyModalSub" class="text-xs text-tlb-burgundy/70 font-mono mt-0.5"></p>
+          </div>
+          <button onclick="closeModal('historyModal')" class="text-tlb-burgundy/60 hover:text-tlb-burgundy">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
+
+        <div id="historyTimelineContainer" class="max-h-[340px] overflow-y-auto space-y-3 pl-3 border-l-2 border-tlb-orange ml-2">
+          <!-- Populated dynamically -->
+        </div>
+
+        <div class="flex justify-end pt-2 border-t border-tlb-burgundy/15">
+          <button onclick="closeModal('historyModal')" class="px-4 py-2 rounded-xl bg-tlb-burgundy text-tlb-cream text-xs font-bold">Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 3: Import Geofence Zones (Google Sheet / GeoJSON) -->
+  <div id="importZonesModal" class="fixed inset-0 bg-tlb-burgundy/75 backdrop-blur-sm z-[500] hidden items-center justify-center p-4">
+    <div class="bg-tlb-cream text-tlb-burgundy border-2 border-tlb-burgundy rounded-2xl max-w-2xl w-full overflow-hidden shadow-2xl">
+      <div class="h-1.5 w-full bg-tlb-orange"></div>
+      <div class="p-5 space-y-4">
+        <div class="flex items-center justify-between border-b border-tlb-burgundy/15 pb-3">
+          <h3 class="text-base font-extrabold flex items-center gap-2">
+            <i data-lucide="layers" class="w-5 h-5 text-tlb-orange"></i>
+            Import talabat Geofence Zones (Sheet / GeoJSON)
+          </h3>
+          <button onclick="closeModal('importZonesModal')" class="text-tlb-burgundy/60 hover:text-tlb-burgundy">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
+
+        <div class="bg-tlb-burgundy text-tlb-cream rounded-xl p-3 text-xs space-y-1">
+          <p class="font-bold text-tlb-lime">49 Egypt Delivery Zones Pre-Loaded</p>
+          <p>To render exact polygon shapes from your Google Sheet (<code class="text-tlb-lime">ID | Zone Name | City | Geo ID | Active | GeoJSON</code>), paste the rows or a GeoJSON FeatureCollection below:</p>
+        </div>
+
+        <textarea id="zonesImportTextarea" rows="7" placeholder="Paste Google Sheet rows (tab-separated) or GeoJSON here..." class="w-full bg-white border border-tlb-burgundy/25 rounded-xl p-3 text-xs text-tlb-burgundy font-mono focus:outline-none focus:border-tlb-orange"></textarea>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-tlb-burgundy/15">
+          <button type="button" onclick="restoreDefaultEgyptZones()" class="px-3 py-2 rounded-xl bg-tlb-creamDark hover:bg-tlb-burgundy/15 text-tlb-burgundy text-xs font-bold">
+            Restore Default 49 Zones
+          </button>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="closeModal('importZonesModal')" class="px-4 py-2 rounded-xl bg-tlb-creamDark text-xs font-semibold">Cancel</button>
+            <button type="button" onclick="processZonesImport()" class="px-4 py-2 rounded-xl bg-tlb-orange hover:bg-tlb-orangeHover text-white text-xs font-bold">Import & Draw Zones</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 4: Export / Backup -->
+  <div id="backupModal" class="fixed inset-0 bg-tlb-burgundy/75 backdrop-blur-sm z-[500] hidden items-center justify-center p-4">
+    <div class="bg-tlb-cream text-tlb-burgundy border-2 border-tlb-burgundy rounded-2xl max-w-md w-full overflow-hidden shadow-2xl">
+      <div class="h-1.5 w-full bg-tlb-orange"></div>
+      <div class="p-5 space-y-4">
+        <div class="flex items-center justify-between border-b border-tlb-burgundy/15 pb-3">
+          <h3 class="text-base font-extrabold">Export Operations Report</h3>
+          <button onclick="closeModal('backupModal')" class="text-tlb-burgundy/60 hover:text-tlb-burgundy">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
+        <p class="text-xs text-tlb-burgundy/80">Download your active & historical checkpoint logs along with matched talabat geofence zones:</p>
+        <div class="space-y-2.5">
+          <button onclick="exportCheckpointsCSV()" class="w-full py-2.5 px-4 rounded-xl bg-tlb-orange hover:bg-tlb-orangeHover text-white text-xs font-bold flex items-center justify-center gap-2 shadow-md">
+            <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+            Download Excel / CSV Report
+          </button>
+          <button onclick="exportFullJSON()" class="w-full py-2.5 px-4 rounded-xl bg-tlb-burgundy hover:bg-tlb-burgundyLight text-tlb-lime text-xs font-bold flex items-center justify-center gap-2">
+            <i data-lucide="file-json" class="w-4 h-4"></i>
+            Download Full JSON Backup
+          </button>
+        </div>
+      </div>
+    </div>
   </div>
 
   <script>
     // =========================================================================
-    // 1. ALL 49 EGYPT GEOFENCE ZONES (FROM USER'S LOCATIONS SHEET)
+    // 1. ALL 49 EGYPT GEOFENCE ZONES FROM USER'S SHEET
     // =========================================================================
-    const EGYPT_ZONES_DATA = [
+    const SHEET_ZONES_SEED = [
       { id: 34, name: "Shobra", city: "Cairo", geoId: "40595", lat: 30.0898, lng: 31.2458, r: 0.018 },
       { id: 5, name: "Mokattam", city: "Cairo", geoId: "40615", lat: 30.0136, lng: 31.3096, r: 0.022 },
-      { id: 38, name: "Portsaid city", city: "Port Said", geoId: "40730", lat: 31.2653, lng: 32.3019, r: 0.026 },
       { id: 10, name: "Tagammoa south", city: "Cairo", geoId: "40635", lat: 30.0054, lng: 31.4257, r: 0.028 },
       { id: 4, name: "Nasr city", city: "Cairo", geoId: "40620", lat: 30.0561, lng: 31.3301, r: 0.026 },
-      { id: 31, name: "New damietta", city: "Damietta", geoId: "40810", lat: 31.4368, lng: 31.6789, r: 0.020 },
-      { id: 32, name: "Ras el bar", city: "Damietta", geoId: "40815", lat: 31.5123, lng: 31.8346, r: 0.015 },
       { id: 35, name: "October wahat", city: "Giza", geoId: "40682", lat: 29.9357, lng: 30.9123, r: 0.026 },
       { id: 26, name: "Sheikh zayed", city: "Giza", geoId: "40675", lat: 30.0412, lng: 30.9857, r: 0.028 },
-      { id: 39, name: "Ismalia city", city: "Ismailia", geoId: "40735", lat: 30.5965, lng: 32.2715, r: 0.026 },
       { id: 2, name: "Cairo_city_centre", city: "Cairo", geoId: "40710", lat: 30.0444, lng: 31.2357, r: 0.018 },
       { id: 6, name: "Maadi", city: "Cairo", geoId: "40625", lat: 29.9602, lng: 31.2569, r: 0.024 },
       { id: 36, name: "October", city: "Giza", geoId: "40680", lat: 29.9723, lng: 30.9457, r: 0.032 },
-      { id: 24, name: "Alexandria", city: "Alexandria", geoId: "40720", lat: 31.2001, lng: 29.9187, r: 0.038 },
       { id: 1, name: "Heliopolis", city: "Cairo", geoId: "40630", lat: 30.0915, lng: 31.3257, r: 0.024 },
       { id: 16, name: "Helwan", city: "Cairo", geoId: "40695", lat: 29.8457, lng: 31.3257, r: 0.025 },
-      { id: 33, name: "Damietta", city: "Damietta", geoId: "40805", lat: 31.4175, lng: 31.8144, r: 0.020 },
       { id: 15, name: "Giza", city: "Giza", geoId: "40672", lat: 30.0131, lng: 31.2089, r: 0.024 },
       { id: 11, name: "Tagammoa north", city: "Cairo", geoId: "40640", lat: 30.0457, lng: 31.4457, r: 0.028 },
       { id: 12, name: "El rehab city", city: "Cairo", geoId: "40650", lat: 30.0623, lng: 31.4923, r: 0.020 },
       { id: 21, name: "Mohandiseen", city: "Giza", geoId: "40670", lat: 30.0568, lng: 31.2012, r: 0.018 },
-      { id: 40, name: "Shebin el koom", city: "Monufia", geoId: "40785", lat: 30.5586, lng: 31.0118, r: 0.022 },
-      { id: 41, name: "Assiut", city: "Assiut", geoId: "40830", lat: 27.1783, lng: 31.1859, r: 0.024 },
-      { id: 42, name: "Mansoura", city: "Dakahlia", geoId: "40745", lat: 31.0409, lng: 31.3785, r: 0.025 },
-      { id: 43, name: "Minya", city: "Minya", geoId: "40825", lat: 28.0871, lng: 30.7618, r: 0.024 },
-      { id: 45, name: "Hurghada", city: "Red Sea", geoId: "40840", lat: 27.2579, lng: 33.8116, r: 0.032 },
-      { id: 46, name: "Zagazig", city: "Sharqia", geoId: "40770", lat: 30.5765, lng: 31.5041, r: 0.024 },
       { id: 48, name: "Hadayek el qobba", city: "Cairo", geoId: "40705", lat: 30.0812, lng: 31.2857, r: 0.016 },
-      { id: 49, name: "Tanta", city: "Gharbia", geoId: "40755", lat: 30.7865, lng: 31.0004, r: 0.024 },
       { id: 50, name: "Obour city", city: "Cairo", geoId: "40665", lat: 30.2057, lng: 31.4657, r: 0.026 },
       { id: 51, name: "Smart village", city: "Giza", geoId: "40685", lat: 30.0712, lng: 31.0189, r: 0.018 },
       { id: 52, name: "Shorouk city", city: "Cairo", geoId: "40660", lat: 30.1457, lng: 31.6123, r: 0.026 },
       { id: 53, name: "Madinaty", city: "Cairo", geoId: "40655", lat: 30.0988, lng: 31.6346, r: 0.028 },
       { id: 55, name: "Hadayek el ahram", city: "Giza", geoId: "40690", lat: 29.9757, lng: 31.1057, r: 0.022 },
-      { id: 59, name: "Banha city", city: "Qalyubia", geoId: "40780", lat: 30.4660, lng: 31.1848, r: 0.022 },
-      { id: 60, name: "Agamy", city: "Alexandria", geoId: "40725", lat: 31.0957, lng: 29.7612, r: 0.028 },
-      { id: 61, name: "Damanhour", city: "Beheira", geoId: "40795", lat: 31.0341, lng: 30.4682, r: 0.022 },
-      { id: 65, name: "Sohag", city: "Sohag", geoId: "40835", lat: 26.5570, lng: 31.6948, r: 0.024 },
       { id: 69, name: "October palm hills", city: "Giza", geoId: "40684", lat: 30.0123, lng: 31.0235, r: 0.022 },
       { id: 70, name: "Ain shams", city: "Cairo", geoId: "40700", lat: 30.1312, lng: 31.3189, r: 0.018 },
       { id: 80, name: "Tagammoa golden square", city: "Cairo", geoId: "40645", lat: 30.0289, lng: 31.4857, r: 0.022 },
-      { id: 81, name: "Al mahallah al kubra", city: "Gharbia", geoId: "40765", lat: 30.9706, lng: 31.1669, r: 0.024 },
-      { id: 83, name: "Kafr el zayat", city: "Gharbia", geoId: "40760", lat: 30.8246, lng: 30.8157, r: 0.018 },
-      { id: 84, name: "Suez", city: "Suez", geoId: "40740", lat: 29.9668, lng: 32.5498, r: 0.026 },
-      { id: 87, name: "Kafr el-sheikh", city: "Kafr El Sheikh", geoId: "40800", lat: 31.1107, lng: 30.9388, r: 0.022 },
-      { id: 88, name: "Beni suef", city: "Beni Suef", geoId: "40820", lat: 29.0661, lng: 31.0994, r: 0.024 },
-      { id: 89, name: "10th of ramadan", city: "Sharqia", geoId: "40775", lat: 30.2957, lng: 31.7412, r: 0.030 },
+      { id: 24, name: "Alexandria", city: "Alexandria", geoId: "40720", lat: 31.2001, lng: 29.9187, r: 0.038 },
+      { id: 60, name: "Agamy", city: "Alexandria", geoId: "40725", lat: 31.0957, lng: 29.7612, r: 0.028 },
+      { id: 31, name: "New damietta", city: "Damietta", geoId: "40810", lat: 31.4368, lng: 31.6789, r: 0.020 },
+      { id: 32, name: "Ras el bar", city: "Damietta", geoId: "40815", lat: 31.5123, lng: 31.8346, r: 0.015 },
+      { id: 33, name: "Damietta", city: "Damietta", geoId: "40805", lat: 31.4175, lng: 31.8144, r: 0.020 },
+      { id: 40, name: "Shebin el koom", city: "Monufia", geoId: "40785", lat: 30.5586, lng: 31.0118, r: 0.022 },
       { id: 90, name: "Sadat city", city: "Monufia", geoId: "40790", lat: 30.3657, lng: 30.5257, r: 0.028 },
-      { id: 91, name: "Mit ghamr", city: "Dakahlia", geoId: "40750", lat: 30.7167, lng: 31.2667, r: 0.020 }
+      { id: 42, name: "Mansoura", city: "Dakahlia", geoId: "40745", lat: 31.0409, lng: 31.3785, r: 0.025 },
+      { id: 91, name: "Mit ghamr", city: "Dakahlia", geoId: "40750", lat: 30.7167, lng: 31.2667, r: 0.020 },
+      { id: 46, name: "Zagazig", city: "Sharqia", geoId: "40770", lat: 30.5765, lng: 31.5041, r: 0.024 },
+      { id: 89, name: "10th of ramadan", city: "Sharqia", geoId: "40775", lat: 30.2957, lng: 31.7412, r: 0.030 },
+      { id: 49, name: "Tanta", city: "Gharbia", geoId: "40755", lat: 30.7865, lng: 31.0004, r: 0.024 },
+      { id: 83, name: "Kafr el zayat", city: "Gharbia", geoId: "40760", lat: 30.8246, lng: 30.8157, r: 0.018 },
+      { id: 81, name: "Al mahallah al kubra", city: "Gharbia", geoId: "40765", lat: 30.9706, lng: 31.1669, r: 0.024 },
+      { id: 59, name: "Banha city", city: "Qalyubia", geoId: "40780", lat: 30.4660, lng: 31.1848, r: 0.022 },
+      { id: 61, name: "Damanhour", city: "Beheira", geoId: "40795", lat: 31.0341, lng: 30.4682, r: 0.022 },
+      { id: 87, name: "Kafr el-sheikh", city: "Kafr El Sheikh", geoId: "40800", lat: 31.1107, lng: 30.9388, r: 0.022 },
+      { id: 38, name: "Portsaid city", city: "Port Said", geoId: "40730", lat: 31.2653, lng: 32.3019, r: 0.026 },
+      { id: 39, name: "Ismalia city", city: "Ismailia", geoId: "40735", lat: 30.5965, lng: 32.2715, r: 0.026 },
+      { id: 84, name: "Suez", city: "Suez", geoId: "40740", lat: 29.9668, lng: 32.5498, r: 0.026 },
+      { id: 88, name: "Beni suef", city: "Beni Suef", geoId: "40820", lat: 29.0661, lng: 31.0994, r: 0.024 },
+      { id: 43, name: "Minya", city: "Minya", geoId: "40825", lat: 28.0871, lng: 30.7618, r: 0.024 },
+      { id: 41, name: "Assiut", city: "Assiut", geoId: "40830", lat: 27.1783, lng: 31.1859, r: 0.024 },
+      { id: 65, name: "Sohag", city: "Sohag", geoId: "40835", lat: 26.5570, lng: 31.6948, r: 0.024 },
+      { id: 45, name: "Hurghada", city: "Red Sea", geoId: "40840", lat: 27.2579, lng: 33.8116, r: 0.032 }
     ];
 
-    // Generate clean organic hexagonal geofence polygons for each zone
-    function createZonePolygon(lat, lng, r, seed = 1) {
-      const pts = [];
-      const sides = 7;
-      for (let i = 0; i < sides; i++) {
-        const angle = (Math.PI * 2 / sides) * i + (seed % 5) * 0.15;
-        const jitter = 0.88 + ((seed * (i + 3)) % 5) * 0.06;
-        const pLat = lat + (r * jitter) * Math.sin(angle);
-        const pLng = lng + (r * 1.14 * jitter) * Math.cos(angle);
-        pts.push([Number(pLat.toFixed(6)), Number(pLng.toFixed(6))]);
+    function buildHexPolygon(lat, lng, radiusDeg) {
+      const coords = [];
+      const lngScale = 1.12;
+      for (let i = 0; i < 6; i++) {
+        const angle = (Math.PI / 3) * i + Math.PI / 6;
+        const pLat = lat + radiusDeg * Math.sin(angle);
+        const pLng = lng + (radiusDeg * lngScale) * Math.cos(angle);
+        coords.push([Number(pLat.toFixed(6)), Number(pLng.toFixed(6))]);
       }
-      return pts;
+      return coords;
     }
 
-    const DEFAULT_ZONES = EGYPT_ZONES_DATA.map(z => ({
+    const DEFAULT_ZONES = SHEET_ZONES_SEED.map(z => ({
       id: `zone-${z.id}`,
+      sheetId: z.id,
       geoId: z.geoId,
       name: z.name,
       city: z.city,
-      polygon: createZonePolygon(z.lat, z.lng, z.r, z.id)
+      center: [z.lat, z.lng],
+      polygon: buildHexPolygon(z.lat, z.lng, z.r)
     }));
 
-    const DEMO_CHECKPOINTS = [
+    const SAMPLE_CHECKPOINTS = [
       {
-        id: "cp-1",
-        label: "El-Moshir Axis - Fifth Settlement Gate",
-        lat: 30.0125,
-        lng: 31.4210,
+        id: "cp-tlb-1",
+        name: "El-Moshir Axis - Tagammoa Entrance",
+        lat: 30.0145,
+        lng: 31.4182,
+        type: "Fixed Ambush",
         status: "active",
-        note: "Active main entrance checkpoint",
-        updatedAt: "2026-12-16 14:20"
+        notes: "Active checkpoint affecting Tagammoa South delivery dispatch",
+        isSample: true,
+        createdAt: "2026-12-15 20:30",
+        updatedAt: "2026-12-16 14:15",
+        history: [
+          { time: "2026-12-15 20:30", action: "Deployed as Active checkpoint (Green)", lat: 30.0145, lng: 31.4182, status: "active" }
+        ]
       },
       {
-        id: "cp-2",
-        label: "26th of July Corridor - Sheikh Zayed",
-        lat: 30.0440,
-        lng: 30.9910,
+        id: "cp-tlb-2",
+        name: "Remaya Square / Hadayek El Ahram Gate",
+        lat: 29.9815,
+        lng: 31.1190,
+        type: "Fixed Ambush",
         status: "active",
-        note: "Relocated from Mohandiseen ramp",
-        updatedAt: "2026-12-16 11:05"
+        notes: "24/7 security deployment at Fayoum Desert Road junction",
+        isSample: true,
+        createdAt: "2026-12-14 18:00",
+        updatedAt: "2026-12-16 11:20",
+        history: [
+          { time: "2026-12-14 18:00", action: "Deployed as Active checkpoint (Green)", lat: 29.9815, lng: 31.1190, status: "active" }
+        ]
       },
       {
-        id: "cp-3",
-        label: "6th October Bridge - Mohandiseen (Old)",
-        lat: 30.0550,
-        lng: 31.2040,
+        id: "cp-tlb-3",
+        name: "6th of October Bridge - Mohandiseen (Old)",
+        lat: 30.0542,
+        lng: 31.2095,
+        type: "Mobile Patrol",
         status: "historical",
-        note: "Relocated to new spot (26th July Corridor)",
-        updatedAt: "2026-12-16 11:05"
+        notes: "Removed & relocated to 26th of July Corridor",
+        isSample: true,
+        createdAt: "2026-12-10 17:45",
+        updatedAt: "2026-12-16 09:40",
+        history: [
+          { time: "2026-12-10 17:45", action: "Deployed as Active checkpoint", lat: 30.0542, lng: 31.2095, status: "active" },
+          { time: "2026-12-16 09:40", action: "Removed / Relocated to Sheikh Zayed Gate", lat: 30.0542, lng: 31.2095, status: "historical" }
+        ]
       },
       {
-        id: "cp-4",
-        label: "Maadi Corniche - Court Overpass",
-        lat: 29.9635,
-        lng: 31.2510,
-        status: "historical",
-        note: "Night patrol lifted",
-        updatedAt: "2026-12-15 05:30"
-      },
-      {
-        id: "cp-5",
-        label: "Alexandria Desert Rd - Gate 1",
-        lat: 31.1860,
-        lng: 29.9120,
+        id: "cp-tlb-4",
+        name: "26th of July Corridor - Sheikh Zayed Gate",
+        lat: 30.0455,
+        lng: 30.9960,
+        type: "Highway Toll",
         status: "active",
-        note: "Southern highway checkpoint",
-        updatedAt: "2026-12-16 13:45"
+        notes: "Relocated unit from Mohandiseen ramp",
+        isSample: true,
+        createdAt: "2026-12-16 09:45",
+        updatedAt: "2026-12-16 09:45",
+        history: [
+          { time: "2026-12-16 09:45", action: "Relocated & Activated at new coordinates", lat: 30.0455, lng: 30.9960, status: "active" }
+        ]
+      },
+      {
+        id: "cp-tlb-5",
+        name: "Maadi Corniche - Constitutional Court",
+        lat: 29.9680,
+        lng: 31.2465,
+        type: "Inspection Point",
+        status: "historical",
+        notes: "Night patrol lifted at 06:00 AM",
+        isSample: true,
+        createdAt: "2026-12-12 23:15",
+        updatedAt: "2026-12-13 06:00",
+        history: [
+          { time: "2026-12-12 23:15", action: "Deployed as Active night checkpoint", lat: 29.9680, lng: 31.2465, status: "active" },
+          { time: "2026-12-13 06:00", action: "Marked as Removed (Historical archive)", lat: 29.9680, lng: 31.2465, status: "historical" }
+        ]
+      },
+      {
+        id: "cp-tlb-6",
+        name: "Alexandria Desert Road - Gate 1",
+        lat: 31.1780,
+        lng: 29.9050,
+        type: "Highway Toll",
+        status: "active",
+        notes: "Main southern entry inspection into Alexandria",
+        isSample: true,
+        createdAt: "2026-12-15 10:00",
+        updatedAt: "2026-12-16 13:00",
+        history: [
+          { time: "2026-12-15 10:00", action: "Deployed as Active checkpoint", lat: 31.1780, lng: 29.9050, status: "active" }
+        ]
       }
     ];
 
     // =========================================================================
-    // 2. APPLICATION STATE & STORAGE
+    // 2. STATE & LOCALSTORAGE
     // =========================================================================
-    const KEYS = {
-      ZONES: 'eg_cp_simple_zones_v1',
-      CPS: 'eg_cp_simple_list_v1'
+    const STORAGE_KEYS = {
+      ZONES: 'tlb_egypt_zones_v1',
+      CHECKPOINTS: 'tlb_egypt_checkpoints_v1'
     };
 
     let zones = [];
     let checkpoints = [];
-    let activeFilter = 'all';
-    let pickMode = null; // null | 'add' | 'relocate'
-    let relocatingId = null;
-    let sidebarCollapsed = false;
+    let statusFilter = 'all';
+    let cityFilter = '';
+    let zoneFilter = '';
+    let pickMode = null;
+    let isFormOpen = true;
+    let isDrawerVisible = true;
+    let showZones = true;
 
-    let map, tileLayer, zonesLayer, markersLayer;
+    let map, currentTileLayer, zonesLayerGroup, checkpointsLayerGroup;
+    let zonePolygonsLookup = {};
 
-    const MAP_STYLES = {
-      dark: {
-        url: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
-        attr: '&copy; OpenStreetMap &copy; CARTO'
-      },
+    const TILE_PROVIDERS = {
       voyager: {
         url: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
-        attr: '&copy; OpenStreetMap &copy; CARTO'
+        options: { attribution: '&copy; OpenStreetMap &copy; CARTO', subdomains: 'abcd', maxZoom: 19 }
+      },
+      dark: {
+        url: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
+        options: { attribution: '&copy; OpenStreetMap &copy; CARTO', subdomains: 'abcd', maxZoom: 19 }
       },
       osm: {
         url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-        attr: '&copy; OpenStreetMap contributors'
+        options: { attribution: '&copy; OpenStreetMap contributors', maxZoom: 19 }
       },
       satellite: {
         url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{x}/{y}',
-        attr: '&copy; Esri World Imagery'
+        options: { attribution: '&copy; Esri World Imagery', maxZoom: 18 }
       }
     };
 
-    function loadData() {
+    function loadAppState() {
       try {
-        const zRaw = localStorage.getItem(KEYS.ZONES);
-        zones = zRaw ? JSON.parse(zRaw) : [...DEFAULT_ZONES];
+        const savedZones = localStorage.getItem(STORAGE_KEYS.ZONES);
+        zones = savedZones ? JSON.parse(savedZones) : [...DEFAULT_ZONES];
 
-        const cRaw = localStorage.getItem(KEYS.CPS);
-        checkpoints = cRaw ? JSON.parse(cRaw) : [...DEMO_CHECKPOINTS];
-      } catch (e) {
+        const savedCps = localStorage.getItem(STORAGE_KEYS.CHECKPOINTS);
+        if (savedCps) {
+          checkpoints = JSON.parse(savedCps);
+        } else {
+          checkpoints = [...SAMPLE_CHECKPOINTS];
+          saveAppState();
+        }
+      } catch (err) {
         zones = [...DEFAULT_ZONES];
-        checkpoints = [...DEMO_CHECKPOINTS];
+        checkpoints = [...SAMPLE_CHECKPOINTS];
       }
     }
 
-    function saveData() {
-      localStorage.setItem(KEYS.ZONES, JSON.stringify(zones));
-      localStorage.setItem(KEYS.CPS, JSON.stringify(checkpoints));
+    function saveAppState() {
+      try {
+        localStorage.setItem(STORAGE_KEYS.ZONES, JSON.stringify(zones));
+        localStorage.setItem(STORAGE_KEYS.CHECKPOINTS, JSON.stringify(checkpoints));
+      } catch (err) {
+        console.error('Save error:', err);
+      }
     }
 
     // =========================================================================
-    // 3. POINT-IN-POLYGON ZONE DETECTION
+    // 3. POINT-IN-POLYGON DETECTION
     // =========================================================================
-    function isPointInPolygon(lat, lng, poly) {
+    function pointInPolygon(lat, lng, polygon) {
       let inside = false;
-      for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-        const xi = poly[i][0], yi = poly[i][1];
-        const xj = poly[j][0], yj = poly[j][1];
+      for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+        const xi = polygon[i][0], yi = polygon[i][1];
+        const xj = polygon[j][0], yj = polygon[j][1];
         const intersect = ((yi > lng) !== (yj > lng)) &&
           (lat < (xj - xi) * (lng - yi) / ((yj - yi) || 1e-12) + xi);
         if (intersect) inside = !inside;
@@ -599,41 +883,31 @@
       return inside;
     }
 
-    function detectZone(lat, lng) {
+    function findZoneForCoordinates(lat, lng) {
       for (const z of zones) {
-        if (z.polygon && z.polygon.length >= 3 && isPointInPolygon(lat, lng, z.polygon)) {
+        if (z.polygon && z.polygon.length >= 3 && pointInPolygon(lat, lng, z.polygon)) {
           return z;
         }
       }
       return null;
     }
 
-    function parseCoordString(str) {
-      if (!str) return null;
-      const parts = str.split(/[,\s]+/).filter(Boolean).map(Number);
-      if (parts.length >= 2 && !isNaN(parts[0]) && !isNaN(parts[1])) {
-        return { lat: Number(parts[0].toFixed(6)), lng: Number(parts[1].toFixed(6)) };
-      }
-      return null;
-    }
-
     // =========================================================================
-    // 4. MAP INITIALIZATION & LAYERS
+    // 4. LEAFLET MAP INITIALIZATION
     // =========================================================================
     function initMap() {
+      if (typeof L === 'undefined') return;
+
       map = L.map('map', {
-        center: [30.15, 31.25],
-        zoom: 9,
+        center: [30.08, 31.25],
+        zoom: 10,
         zoomControl: true
       });
 
-      tileLayer = L.tileLayer(MAP_STYLES.dark.url, {
-        attribution: MAP_STYLES.dark.attr,
-        maxZoom: 19
-      }).addTo(map);
+      currentTileLayer = L.tileLayer(TILE_PROVIDERS.voyager.url, TILE_PROVIDERS.voyager.options).addTo(map);
 
-      zonesLayer = L.layerGroup().addTo(map);
-      markersLayer = L.layerGroup().addTo(map);
+      zonesLayerGroup = L.layerGroup().addTo(map);
+      checkpointsLayerGroup = L.layerGroup().addTo(map);
 
       map.on('click', (e) => {
         if (!pickMode) return;
@@ -642,226 +916,355 @@
 
         if (pickMode === 'add') {
           cancelPickMode();
-          if (sidebarCollapsed) toggleSidebar();
-          document.getElementById('inputCoords').value = `${lat}, ${lng}`;
-          previewMatchedZone();
-          document.getElementById('inputLabel').focus();
-          toast('Coordinates picked! Enter optional label & click + Add Active');
+          if (!isDrawerVisible) toggleSidebarDrawer();
+          if (!isFormOpen) toggleAddFormDrawer(true);
+          document.getElementById('cpLat').value = lat;
+          document.getElementById('cpLng').value = lng;
+          updateDetectedZonePreview();
+          document.getElementById('cpName').focus();
+          showToast(`Selected (${lat}, ${lng}). Enter name & click Save on Map.`, 'success');
         } else if (pickMode === 'relocate') {
           cancelPickMode();
-          document.getElementById('relocateCoordsInput').value = `${lat}, ${lng}`;
+          document.getElementById('relocateNewLat').value = lat;
+          document.getElementById('relocateNewLng').value = lng;
           openModal('relocateModal');
-          toast('New spot picked! Confirm relocation.');
+          showToast(`Picked new relocation spot (${lat}, ${lng})`, 'success');
         }
       });
 
-      setTimeout(() => map.invalidateSize(), 120);
+      setTimeout(() => map.invalidateSize(), 100);
       setTimeout(() => map.invalidateSize(), 500);
-      window.addEventListener('resize', () => map && map.invalidateSize());
+      window.addEventListener('resize', () => {
+        if (map) map.invalidateSize();
+      });
 
-      renderAll();
+      populateFilterDropdowns();
+      renderZones();
+      renderCheckpoints();
     }
 
-    function changeMapStyle(styleKey) {
-      if (!map || !MAP_STYLES[styleKey]) return;
-      if (tileLayer) map.removeLayer(tileLayer);
-      tileLayer = L.tileLayer(MAP_STYLES[styleKey].url, {
-        attribution: MAP_STYLES[styleKey].attr,
-        maxZoom: 19
-      }).addTo(map);
+    function switchTileLayer(providerKey) {
+      if (!map || !TILE_PROVIDERS[providerKey]) return;
+      if (currentTileLayer) map.removeLayer(currentTileLayer);
+      const cfg = TILE_PROVIDERS[providerKey];
+      currentTileLayer = L.tileLayer(cfg.url, cfg.options).addTo(map);
       map.invalidateSize();
     }
 
-    function fitEgyptBounds() {
+    function resetEgyptView() {
       if (!map) return;
-      map.flyTo([29.85, 31.25], 7, { duration: 0.8 });
+      map.flyTo([29.85, 31.3], 7, { duration: 0.8 });
+    }
+
+    function toggleZonesVisibility() {
+      showZones = !showZones;
+      document.getElementById('btnToggleZonesLabel').textContent = showZones ? 'Zones: ON' : 'Zones: OFF';
+      renderZones();
+    }
+
+    function toggleSidebarDrawer() {
+      isDrawerVisible = !isDrawerVisible;
+      const drawer = document.getElementById('leftDrawer');
+      drawer.classList.toggle('hidden', !isDrawerVisible);
+      document.getElementById('sidebarToggleText').textContent = isDrawerVisible ? 'Hide Panel' : 'Show Panel';
+      setTimeout(() => { if (map) map.invalidateSize(); }, 150);
     }
 
     // =========================================================================
-    // 5. RENDER ZONES & CHECKPOINT MARKERS
+    // 5. RENDER GEOFENCE ZONES (#FF5900 talabat Brand Styling) & PINS
     // =========================================================================
-    function renderZonesLayer() {
-      if (!zonesLayer) return;
-      zonesLayer.clearLayers();
+    function renderZones() {
+      if (!zonesLayerGroup) return;
+      zonesLayerGroup.clearLayers();
+      zonePolygonsLookup = {};
 
-      document.getElementById('statZones').textContent = `${zones.length} Zones`;
-      if (!document.getElementById('toggleZones').checked) return;
+      if (!showZones) return;
 
       zones.forEach(z => {
         if (!z.polygon || z.polygon.length < 3) return;
 
-        const inside = checkpoints.filter(c => {
-          const m = detectZone(c.lat, c.lng);
-          return m && m.id === z.id;
+        const insideCps = checkpoints.filter(cp => {
+          const matched = findZoneForCoordinates(cp.lat, cp.lng);
+          return matched && matched.id === z.id;
         });
-        const activeCount = inside.filter(c => c.status === 'active').length;
+        const activeCount = insideCps.filter(c => c.status === 'active').length;
+        const histCount = insideCps.filter(c => c.status === 'historical').length;
 
         const poly = L.polygon(z.polygon, {
-          color: activeCount > 0 ? '#22c55e' : '#6366f1',
-          weight: activeCount > 0 ? 2 : 1.5,
+          color: '#FF5900',
+          weight: activeCount > 0 ? 2.5 : 1.75,
           opacity: 0.85,
-          fillColor: activeCount > 0 ? '#22c55e' : '#6366f1',
-          fillOpacity: activeCount > 0 ? 0.16 : 0.09
+          fillColor: activeCount > 0 ? '#FF5900' : '#411517',
+          fillOpacity: activeCount > 0 ? 0.16 : 0.07
         });
 
-        const tooltipHtml = `<b>${escapeHtml(z.name)}</b> (${escapeHtml(z.city)}) • Active: ${activeCount}`;
-        poly.bindTooltip(tooltipHtml, { sticky: true, className: 'zone-tooltip' });
+        poly.bindTooltip(`${z.name} (${z.city})`, {
+          direction: 'center',
+          className: 'zone-label-tooltip'
+        });
 
         poly.bindPopup(`
-          <div class="space-y-1 min-w-[180px]">
-            <div class="font-bold text-indigo-300 text-sm">${escapeHtml(z.name)}</div>
-            <div class="text-xs text-slate-300">City: <b>${escapeHtml(z.city)}</b> • Geo ID: ${escapeHtml(z.geoId)}</div>
-            <div class="text-xs pt-1 text-emerald-400 font-semibold">Active Checkpoints: ${activeCount}</div>
+          <div class="space-y-1.5 min-w-[205px]">
+            <div class="flex items-center justify-between border-b border-[#411517]/20 pb-1">
+              <span class="font-extrabold text-[#411517] text-sm">${escapeHtml(z.name)}</span>
+              <span class="text-[10px] font-mono bg-[#411517] text-[#CFFF00] px-2 py-0.5 rounded font-bold">ID ${escapeHtml(z.geoId)}</span>
+            </div>
+            <p class="text-xs text-[#411517]/80">City: <b>${escapeHtml(z.city)}</b></p>
+            <div class="flex items-center gap-2 pt-1 text-xs">
+              <span class="px-2 py-0.5 rounded-lg bg-emerald-600 text-white font-bold">🟢 Active: ${activeCount}</span>
+              <span class="px-2 py-0.5 rounded-lg bg-[#411517]/10 text-[#411517] font-semibold">⚫ Removed: ${histCount}</span>
+            </div>
           </div>
         `);
 
-        poly.addTo(zonesLayer);
+        poly.addTo(zonesLayerGroup);
+        zonePolygonsLookup[z.id] = poly;
       });
     }
 
-    function createMarkerIcon(status) {
+    function getMarkerIcon(status) {
       if (status === 'active') {
         return L.divIcon({
-          className: '',
-          html: `<div class="marker-active"><div class="marker-active-pulse"></div><div class="marker-active-dot"></div></div>`,
-          iconSize: [32, 32],
-          iconAnchor: [16, 16]
+          className: 'cp-active-icon',
+          html: `<div class="marker-active-wrapper">
+                   <div class="marker-active-pulse"></div>
+                   <div class="marker-active-core"></div>
+                 </div>`,
+          iconSize: [34, 34],
+          iconAnchor: [17, 17]
         });
       }
       return L.divIcon({
-        className: '',
-        html: `<div class="marker-historical"><div class="marker-historical-ring"></div><div class="marker-historical-dot"></div></div>`,
-        iconSize: [28, 28],
-        iconAnchor: [14, 14]
+        className: 'cp-historical-icon',
+        html: `<div class="marker-historical-wrapper">
+                 <div class="marker-historical-ring"></div>
+                 <div class="marker-historical-core"></div>
+               </div>`,
+        iconSize: [30, 30],
+        iconAnchor: [15, 15]
       });
     }
 
-    function renderMarkersLayer() {
-      if (!markersLayer) return;
-      markersLayer.clearLayers();
+    function renderCheckpoints() {
+      if (!checkpointsLayerGroup) return;
+      checkpointsLayerGroup.clearLayers();
+
+      const showHistorical = document.getElementById('chkShowHistorical').checked;
 
       checkpoints.forEach(cp => {
-        const zone = detectZone(cp.lat, cp.lng);
-        const isActive = cp.status === 'active';
-        const marker = L.marker([cp.lat, cp.lng], { icon: createMarkerIcon(cp.status) });
+        if (cp.status === 'historical' && !showHistorical) return;
+
+        const zone = findZoneForCoordinates(cp.lat, cp.lng);
+        const zoneBadge = zone
+          ? `${zone.name} (${zone.city}) • ID ${zone.geoId}`
+          : 'Outside Loaded Geofences';
+
+        const marker = L.marker([cp.lat, cp.lng], {
+          icon: getMarkerIcon(cp.status)
+        });
+
+        const statusHtml = cp.status === 'active'
+          ? `<span class="px-2.5 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-bold">🟢 ACTIVE</span>`
+          : `<span class="px-2.5 py-0.5 rounded-full bg-slate-600 text-white text-[10px] font-bold">⚫ REMOVED</span>`;
+
+        const toggleBtnLabel = cp.status === 'active' ? 'Mark as Removed (Dim)' : 'Re-Activate (Green)';
+        const toggleBtnStyle = cp.status === 'active'
+          ? 'bg-[#411517] hover:bg-[#5a1e21] text-[#F4EDE3]'
+          : 'bg-emerald-600 hover:bg-emerald-500 text-white';
 
         marker.bindPopup(`
-          <div class="space-y-2 min-w-[220px]">
-            <div class="flex items-start justify-between gap-2 border-b border-slate-800 pb-1.5">
-              <div class="font-bold text-white text-xs leading-snug">${escapeHtml(cp.label)}</div>
-              <span class="px-1.5 py-0.5 rounded text-[10px] font-bold shrink-0 ${
-                isActive ? 'bg-emerald-500/20 text-emerald-300' : 'bg-slate-800 text-slate-400'
-              }">${isActive ? 'ACTIVE' : 'OFF'}</span>
+          <div class="space-y-2 min-w-[245px]">
+            <div class="flex items-start justify-between gap-2 border-b border-[#411517]/15 pb-1.5">
+              <div>
+                <h4 class="font-extrabold text-[#411517] text-sm leading-snug">${escapeHtml(cp.name)}</h4>
+                <span class="text-[10px] text-[#FF5900] font-bold uppercase">${escapeHtml(cp.type || 'Checkpoint')}</span>
+              </div>
+              ${statusHtml}
             </div>
-            <div class="text-[11px] text-slate-300 space-y-0.5">
-              <div>Zone: <b class="text-indigo-300">${zone ? `${escapeHtml(zone.name)} (${escapeHtml(zone.city)})` : 'Outside Zones'}</b></div>
-              <div class="font-mono text-slate-400">${cp.lat}, ${cp.lng}</div>
-              ${cp.note ? `<div class="text-slate-400 italic pt-0.5">${escapeHtml(cp.note)}</div>` : ''}
+            <div class="text-xs space-y-1 text-[#411517]">
+              <p><span class="opacity-70">Zone:</span> <b>${escapeHtml(zoneBadge)}</b></p>
+              <p><span class="opacity-70">Coords:</span> <span class="font-mono text-[11px]">${cp.lat}, ${cp.lng}</span></p>
+              ${cp.notes ? `<p class="bg-white/80 p-2 rounded-lg text-[#411517] border border-[#411517]/15 text-[11px]">${escapeHtml(cp.notes)}</p>` : ''}
+              <p class="text-[10px] opacity-60">Updated: ${cp.updatedAt || cp.createdAt}</p>
             </div>
-            <div class="grid grid-cols-2 gap-1.5 pt-1.5 border-t border-slate-800 text-[11px] font-semibold">
-              ${isActive ? `
-                <button onclick="openRelocateModal('${cp.id}')" class="py-1 px-2 rounded bg-amber-500/20 hover:bg-amber-500/30 text-amber-300">Relocate</button>
-                <button onclick="toggleStatus('${cp.id}')" class="py-1 px-2 rounded bg-slate-800 hover:bg-slate-700 text-slate-300">Deactivate</button>
-              ` : `
-                <button onclick="toggleStatus('${cp.id}')" class="col-span-2 py-1 px-2 rounded bg-emerald-600 hover:bg-emerald-500 text-white">Reactivate (Green)</button>
-              `}
+            <div class="space-y-1.5 pt-1.5 border-t border-[#411517]/15">
+              <button onclick="toggleCheckpointStatus('${cp.id}')" class="w-full py-1.5 px-2.5 rounded-xl text-xs font-bold transition ${toggleBtnStyle}">
+                ${toggleBtnLabel}
+              </button>
+              <div class="grid grid-cols-2 gap-1.5">
+                <button onclick="openRelocateModal('${cp.id}')" class="py-1.5 px-2 rounded-xl bg-[#FF5900] hover:bg-[#e04e00] text-white text-xs font-bold">
+                  Relocate
+                </button>
+                <button onclick="openHistoryModal('${cp.id}')" class="py-1.5 px-2 rounded-xl bg-[#411517]/10 hover:bg-[#411517]/20 text-[#411517] text-xs font-bold">
+                  Log (${(cp.history || []).length})
+                </button>
+              </div>
             </div>
           </div>
         `);
 
-        marker.addTo(markersLayer);
+        marker.addTo(checkpointsLayerGroup);
+      });
+
+      renderZones();
+      updateKPIs();
+      renderCheckpointsList();
+    }
+
+    // =========================================================================
+    // 6. KPIs, FILTERING & SIDEBAR LIST
+    // =========================================================================
+    function updateKPIs() {
+      const active = checkpoints.filter(c => c.status === 'active').length;
+      const historical = checkpoints.filter(c => c.status === 'historical').length;
+
+      document.getElementById('kpiActive').textContent = active;
+      document.getElementById('kpiHistorical').textContent = historical;
+      document.getElementById('kpiZones').textContent = zones.length;
+
+      document.getElementById('headerKpiActive').textContent = active;
+      document.getElementById('headerKpiHistorical').textContent = historical;
+      document.getElementById('headerKpiZones').textContent = zones.length;
+
+      const hasSamples = checkpoints.some(c => c.isSample);
+      document.getElementById('btnClearSamples').classList.toggle('hidden', !hasSamples);
+    }
+
+    function populateFilterDropdowns() {
+      const citySelect = document.getElementById('filterCitySelect');
+      const cities = [...new Set(zones.map(z => z.city))].sort();
+      citySelect.innerHTML = `<option value="">All Cities (${cities.length})</option>`;
+      cities.forEach(c => {
+        citySelect.innerHTML += `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`;
+      });
+      updateZoneDropdownOptions();
+    }
+
+    function updateZoneDropdownOptions() {
+      const zoneSelect = document.getElementById('filterZoneSelect');
+      const filteredZones = cityFilter ? zones.filter(z => z.city === cityFilter) : zones;
+      zoneSelect.innerHTML = `<option value="">All Zones (${filteredZones.length})</option>`;
+      filteredZones.forEach(z => {
+        zoneSelect.innerHTML += `<option value="${z.id}">${escapeHtml(z.name)} (${escapeHtml(z.city)})</option>`;
       });
     }
 
-    // =========================================================================
-    // 6. SIDEBAR LIST, STATS & INTERACTIONS
-    // =========================================================================
-    function renderAll() {
-      renderZonesLayer();
-      renderMarkersLayer();
-      renderSidebarList();
+    function onCityFilterChange() {
+      cityFilter = document.getElementById('filterCitySelect').value;
+      zoneFilter = '';
+      updateZoneDropdownOptions();
+      renderCheckpointsList();
 
-      const activeCount = checkpoints.filter(c => c.status === 'active').length;
-      const histCount = checkpoints.filter(c => c.status === 'historical').length;
-      document.getElementById('statActive').textContent = `${activeCount} Active`;
-      document.getElementById('statHistorical').textContent = `${histCount} Off`;
+      if (cityFilter && map) {
+        const cityZones = zones.filter(z => z.city === cityFilter);
+        if (cityZones.length > 0) {
+          const bounds = L.latLngBounds(cityZones.map(z => z.center));
+          map.fitBounds(bounds, { padding: [50, 50], maxZoom: 12 });
+        }
+      }
     }
 
-    function setFilter(filter) {
-      activeFilter = filter;
+    function onZoneFilterChange() {
+      zoneFilter = document.getElementById('filterZoneSelect').value;
+      renderCheckpointsList();
+
+      if (zoneFilter && map) {
+        const poly = zonePolygonsLookup[zoneFilter];
+        if (poly) {
+          map.fitBounds(poly.getBounds(), { padding: [40, 40] });
+          poly.openPopup();
+        }
+      }
+    }
+
+    function setStatusFilter(filter) {
+      statusFilter = filter;
       ['all', 'active', 'historical'].forEach(key => {
-        const btn = document.getElementById(`pill-${key}`);
+        const btn = document.getElementById(`tab-${key}`);
         btn.className = key === filter
-          ? 'py-1 rounded-lg bg-slate-800 text-white font-bold transition'
-          : 'py-1 rounded-lg text-slate-400 hover:text-white transition';
+          ? 'py-1 rounded-lg bg-tlb-burgundy text-tlb-cream font-bold transition'
+          : 'py-1 rounded-lg text-tlb-burgundy/70 hover:text-tlb-burgundy transition';
       });
-      renderSidebarList();
+      renderCheckpointsList();
     }
 
-    function renderSidebarList() {
-      const container = document.getElementById('checkpointList');
-      const query = document.getElementById('searchBox').value.trim().toLowerCase();
+    function renderCheckpointsList() {
+      const container = document.getElementById('checkpointsList');
+      const query = document.getElementById('searchInput').value.trim().toLowerCase();
 
-      const list = checkpoints.filter(cp => {
-        if (activeFilter !== 'all' && cp.status !== activeFilter) return false;
+      const filtered = checkpoints.filter(cp => {
+        if (statusFilter !== 'all' && cp.status !== statusFilter) return false;
+        const zone = findZoneForCoordinates(cp.lat, cp.lng);
+
+        if (cityFilter && (!zone || zone.city !== cityFilter)) return false;
+        if (zoneFilter && (!zone || zone.id !== zoneFilter)) return false;
+
         if (!query) return true;
-        const zone = detectZone(cp.lat, cp.lng);
-        const zStr = zone ? `${zone.name} ${zone.city}`.toLowerCase() : '';
+        const zoneText = zone ? `${zone.name} ${zone.city} ${zone.geoId}`.toLowerCase() : '';
         return (
-          cp.label.toLowerCase().includes(query) ||
-          (cp.note && cp.note.toLowerCase().includes(query)) ||
-          zStr.includes(query)
+          cp.name.toLowerCase().includes(query) ||
+          (cp.type && cp.type.toLowerCase().includes(query)) ||
+          (cp.notes && cp.notes.toLowerCase().includes(query)) ||
+          zoneText.includes(query)
         );
       });
 
-      if (list.length === 0) {
-        container.innerHTML = `<div class="text-center py-8 text-xs text-slate-500">No checkpoints in this view.</div>`;
+      document.getElementById('listCountLabel').textContent = `Showing ${filtered.length} of ${checkpoints.length} checkpoints`;
+
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="text-center py-8 text-tlb-burgundy/60 text-xs space-y-2">
+            <p>No checkpoints match the current filter.</p>
+            <button onclick="togglePickMode('add')" class="text-tlb-orange underline font-bold">+ Click map to drop a checkpoint</button>
+          </div>
+        `;
         return;
       }
 
-      container.innerHTML = list.map(cp => {
+      container.innerHTML = filtered.map(cp => {
+        const zone = findZoneForCoordinates(cp.lat, cp.lng);
         const isActive = cp.status === 'active';
-        const zone = detectZone(cp.lat, cp.lng);
 
         return `
-          <div onclick="flyToCheckpoint('${cp.id}')" class="p-2.5 rounded-xl border transition cursor-pointer ${
+          <div class="p-3 rounded-2xl border-2 transition cursor-pointer ${
             isActive
-              ? 'bg-slate-900/95 border-emerald-500/35 hover:border-emerald-400'
-              : 'bg-slate-900/40 border-slate-800/80 opacity-75 hover:opacity-100'
-          }">
+              ? 'bg-white border-emerald-500/70 shadow-sm hover:border-tlb-orange'
+              : 'bg-tlb-creamDark/65 border-tlb-burgundy/15 opacity-75 hover:opacity-100'
+          }" onclick="locateCheckpoint('${cp.id}')">
             <div class="flex items-start justify-between gap-2">
-              <div class="flex items-start gap-2 min-w-0">
-                <span class="mt-1 w-2.5 h-2.5 rounded-full shrink-0 ${
+              <div class="flex items-start gap-2.5 min-w-0">
+                <span class="mt-1.5 w-2.5 h-2.5 rounded-full shrink-0 ${
                   isActive
                     ? 'bg-emerald-500 shadow-[0_0_8px_#22c55e]'
-                    : 'bg-slate-600 border border-dashed border-slate-300'
+                    : 'bg-slate-500 border border-dashed border-tlb-burgundy'
                 }"></span>
                 <div class="min-w-0">
-                  <div class="text-xs font-bold text-white truncate">${escapeHtml(cp.label)}</div>
-                  <div class="text-[11px] text-indigo-300 truncate">
-                    ${zone ? `${escapeHtml(zone.name)} (${escapeHtml(zone.city)})` : 'Outside Geofence'}
-                  </div>
+                  <h4 class="font-bold text-xs text-tlb-burgundy truncate">${escapeHtml(cp.name)}</h4>
+                  <p class="text-[11px] text-tlb-orange font-semibold truncate mt-0.5">
+                    ${zone ? `${escapeHtml(zone.name)} • ${escapeHtml(zone.city)}` : 'Outside Geofence'}
+                  </p>
                 </div>
               </div>
-              <span class="text-[10px] font-bold px-1.5 py-0.5 rounded shrink-0 ${
-                isActive ? 'bg-emerald-500/15 text-emerald-400' : 'bg-slate-800 text-slate-400'
+
+              <button onclick="event.stopPropagation(); toggleCheckpointStatus('${cp.id}')" class="px-2 py-0.5 rounded-lg text-[10px] font-bold shrink-0 transition ${
+                isActive
+                  ? 'bg-emerald-600 text-white hover:bg-emerald-500'
+                  : 'bg-slate-600 text-white hover:bg-tlb-burgundy'
               }">
-                ${isActive ? 'ACTIVE' : 'OFF'}
-              </span>
+                ${isActive ? 'ACTIVE 🟢' : 'REMOVED ⚫'}
+              </button>
             </div>
 
-            ${cp.note ? `<p class="text-[11px] text-slate-400 mt-1 truncate">${escapeHtml(cp.note)}</p>` : ''}
+            ${cp.notes ? `<p class="text-[11px] text-tlb-burgundy/75 mt-1.5 line-clamp-1">${escapeHtml(cp.notes)}</p>` : ''}
 
-            <div class="flex items-center justify-between mt-2 pt-1.5 border-t border-slate-800/80 text-[11px]" onclick="event.stopPropagation()">
-              <span class="font-mono text-[10px] text-slate-500">${cp.lat.toFixed(4)}, ${cp.lng.toFixed(4)}</span>
-              <div class="flex items-center gap-2 font-semibold">
-                ${isActive ? `
-                  <button onclick="openRelocateModal('${cp.id}')" class="text-amber-400 hover:underline">Relocate</button>
-                  <button onclick="toggleStatus('${cp.id}')" class="text-slate-400 hover:text-white">Deactivate</button>
-                ` : `
-                  <button onclick="toggleStatus('${cp.id}')" class="text-emerald-400 hover:underline">Reactivate</button>
-                `}
-                <button onclick="deleteCheckpoint('${cp.id}')" class="text-rose-400/80 hover:text-rose-400" title="Delete permanently">×</button>
+            <div class="flex items-center justify-between mt-2 pt-2 border-t border-tlb-burgundy/10 text-[10px] text-tlb-burgundy/65">
+              <span class="font-mono">${cp.lat.toFixed(4)}, ${cp.lng.toFixed(4)}</span>
+              <div class="flex items-center gap-2 font-bold" onclick="event.stopPropagation()">
+                <button onclick="openRelocateModal('${cp.id}')" class="text-tlb-orange hover:underline">Relocate</button>
+                <span>•</span>
+                <button onclick="openHistoryModal('${cp.id}')" class="text-tlb-burgundy hover:underline">Log (${(cp.history || []).length})</button>
+                <span>•</span>
+                <button onclick="deleteCheckpoint('${cp.id}')" class="text-rose-600 hover:underline">Delete</button>
               </div>
             </div>
           </div>
@@ -869,11 +1272,11 @@
       }).join('');
     }
 
-    function flyToCheckpoint(id) {
+    function locateCheckpoint(id) {
       const cp = checkpoints.find(c => c.id === id);
       if (!cp || !map) return;
-      map.flyTo([cp.lat, cp.lng], 14, { duration: 0.7 });
-      markersLayer.eachLayer(layer => {
+      map.flyTo([cp.lat, cp.lng], 14, { duration: 0.8 });
+      checkpointsLayerGroup.eachLayer(layer => {
         const ll = layer.getLatLng();
         if (Math.abs(ll.lat - cp.lat) < 1e-6 && Math.abs(ll.lng - cp.lng) < 1e-6) {
           layer.openPopup();
@@ -881,182 +1284,280 @@
       });
     }
 
-    function toggleSidebar() {
-      sidebarCollapsed = !sidebarCollapsed;
-      const sb = document.getElementById('sidebar');
-      const openBtn = document.getElementById('btnOpenSidebar');
-      const legend = document.getElementById('mapLegend');
-
-      if (sidebarCollapsed) {
-        sb.classList.add('-translate-x-[120%]');
-        openBtn.classList.remove('hidden');
-        legend.style.left = '16px';
-      } else {
-        sb.classList.remove('-translate-x-[120%]');
-        openBtn.classList.add('hidden');
-        legend.style.left = '365px';
-      }
-    }
-
     // =========================================================================
-    // 7. QUICK ADD, RELOCATE & STATUS TOGGLE
+    // 7. CHECKPOINT CRUD, RELOCATION & STATUS TOGGLE
     // =========================================================================
-    function nowString() {
+    function getTimestamp() {
       return new Date().toISOString().slice(0, 16).replace('T', ' ');
     }
 
-    function previewMatchedZone() {
-      const coords = parseCoordString(document.getElementById('inputCoords').value);
-      const el = document.getElementById('matchedZoneText');
-      if (!coords) {
-        el.textContent = 'Auto-detects Egypt zone';
-        el.className = 'text-[11px] text-slate-500 truncate';
-        return;
-      }
-      const z = detectZone(coords.lat, coords.lng);
-      if (z) {
-        el.textContent = `Zone: ${z.name} (${z.city})`;
-        el.className = 'text-[11px] text-emerald-400 font-semibold truncate';
-      } else {
-        el.textContent = 'Outside loaded zones';
-        el.className = 'text-[11px] text-amber-400 truncate';
-      }
+    function toggleAddFormDrawer(forceState) {
+      isFormOpen = typeof forceState === 'boolean' ? forceState : !isFormOpen;
+      const form = document.getElementById('checkpointForm');
+      const chevron = document.getElementById('formDrawerChevron');
+      form.classList.toggle('hidden', !isFormOpen);
+      chevron.style.transform = isFormOpen ? 'rotate(0deg)' : 'rotate(-90deg)';
     }
 
-    function handleQuickAdd(e) {
-      e.preventDefault();
-      const coords = parseCoordString(document.getElementById('inputCoords').value);
-      if (!coords) {
-        toast('Enter valid coordinates: Lat, Lng');
+    function togglePickMode(mode) {
+      if (pickMode === mode) {
+        cancelPickMode();
         return;
       }
-      const zone = detectZone(coords.lat, coords.lng);
-      const customLabel = document.getElementById('inputLabel').value.trim();
-      const label = customLabel || (zone ? `${zone.name} Checkpoint` : `Checkpoint (${coords.lat.toFixed(3)}, ${coords.lng.toFixed(3)})`);
-
-      checkpoints.unshift({
-        id: 'cp-' + Date.now(),
-        label,
-        lat: coords.lat,
-        lng: coords.lng,
-        status: 'active',
-        note: customLabel ? '' : 'Added via Quick-Add',
-        updatedAt: nowString()
-      });
-
-      saveData();
-      renderAll();
-      document.getElementById('inputCoords').value = '';
-      document.getElementById('inputLabel').value = '';
-      previewMatchedZone();
-      if (map) map.flyTo([coords.lat, coords.lng], 13, { duration: 0.7 });
-      toast(`Added active checkpoint: ${label}`);
-    }
-
-    function startPickMode(mode) {
       pickMode = mode;
-      const banner = document.getElementById('pickBanner');
-      document.getElementById('pickBannerText').textContent =
-        mode === 'relocate' ? 'Click NEW location on map to relocate checkpoint' : 'Click anywhere on map to place new checkpoint';
+      const banner = document.getElementById('pickModeBanner');
+      const text = document.getElementById('pickModeText');
+      text.textContent = mode === 'relocate'
+        ? 'Click the NEW coordinates on the map to relocate this checkpoint...'
+        : 'Click anywhere on the Egypt map to drop the new checkpoint...';
       banner.classList.remove('hidden');
       document.getElementById('map').style.cursor = 'crosshair';
     }
 
     function cancelPickMode() {
       pickMode = null;
-      document.getElementById('pickBanner').classList.add('hidden');
+      document.getElementById('pickModeBanner').classList.add('hidden');
       document.getElementById('map').style.cursor = '';
     }
 
-    function toggleStatus(id) {
+    function updateDetectedZonePreview() {
+      const lat = parseFloat(document.getElementById('cpLat').value);
+      const lng = parseFloat(document.getElementById('cpLng').value);
+      const label = document.getElementById('detectedZoneLabel');
+
+      if (isNaN(lat) || isNaN(lng)) {
+        label.textContent = 'Click map or type coords';
+        return;
+      }
+
+      const z = findZoneForCoordinates(lat, lng);
+      label.textContent = z
+        ? `${z.name} (${z.city}) • ID ${z.geoId}`
+        : 'Outside loaded geofences';
+    }
+
+    function resetCheckpointForm() {
+      document.getElementById('cpName').value = '';
+      document.getElementById('cpLat').value = '';
+      document.getElementById('cpLng').value = '';
+      document.getElementById('cpType').value = 'Fixed Ambush';
+      document.getElementById('cpStatus').value = 'active';
+      document.getElementById('cpNotes').value = '';
+      updateDetectedZonePreview();
+    }
+
+    function handleCheckpointSubmit(e) {
+      e.preventDefault();
+      const name = document.getElementById('cpName').value.trim();
+      const lat = parseFloat(document.getElementById('cpLat').value);
+      const lng = parseFloat(document.getElementById('cpLng').value);
+      const type = document.getElementById('cpType').value;
+      const status = document.getElementById('cpStatus').value;
+      const notes = document.getElementById('cpNotes').value.trim();
+      const ts = getTimestamp();
+
+      const newCp = {
+        id: 'cp-' + Date.now(),
+        name,
+        lat,
+        lng,
+        type,
+        status,
+        notes,
+        createdAt: ts,
+        updatedAt: ts,
+        history: [
+          {
+            time: ts,
+            action: status === 'active' ? 'Deployed as Active checkpoint (Green)' : 'Logged as Removed / Historical location',
+            lat,
+            lng,
+            status
+          }
+        ]
+      };
+
+      checkpoints.unshift(newCp);
+      saveAppState();
+      renderCheckpoints();
+      resetCheckpointForm();
+      if (map) map.flyTo([lat, lng], 13, { duration: 0.8 });
+      showToast(`Saved "${name}" on map`);
+    }
+
+    function toggleCheckpointStatus(id) {
       const cp = checkpoints.find(c => c.id === id);
       if (!cp) return;
-      cp.status = cp.status === 'active' ? 'historical' : 'active';
-      cp.updatedAt = nowString();
-      cp.note = cp.status === 'historical' ? 'Deactivated (Historical record)' : 'Reactivated on map';
-      saveData();
-      renderAll();
-      toast(cp.status === 'active' ? 'Checkpoint Reactivated (Green)' : 'Checkpoint Deactivated (Historical Off)');
+
+      const nextStatus = cp.status === 'active' ? 'historical' : 'active';
+      const ts = getTimestamp();
+      cp.status = nextStatus;
+      cp.updatedAt = ts;
+
+      cp.history = cp.history || [];
+      cp.history.unshift({
+        time: ts,
+        action: nextStatus === 'active'
+          ? 'Re-activated at this exact location (Glowing Green 🟢)'
+          : 'Marked as Removed / Dimmed (Saved in Historical Log ⚫)',
+        lat: cp.lat,
+        lng: cp.lng,
+        status: nextStatus
+      });
+
+      saveAppState();
+      renderCheckpoints();
+      showToast(nextStatus === 'active' ? 'Checkpoint is now ACTIVE (Green)' : 'Checkpoint marked as REMOVED (Dimmed)');
     }
 
     function openRelocateModal(id) {
       const cp = checkpoints.find(c => c.id === id);
       if (!cp) return;
-      relocatingId = id;
-      document.getElementById('relocateId').value = id;
-      document.getElementById('relocateCoordsInput').value = '';
-      document.getElementById('relocateNoteInput').value = cp.label;
+
+      document.getElementById('relocateSourceId').value = cp.id;
+      document.getElementById('relocateOldCoords').textContent = `${cp.lat}, ${cp.lng}`;
+      document.getElementById('relocateNewName').value = cp.name;
+      document.getElementById('relocateNewLat').value = '';
+      document.getElementById('relocateNewLng').value = '';
+      document.getElementById('relocateNote').value = '';
       openModal('relocateModal');
     }
 
-    function pickRelocationFromMap() {
+    function pickRelocateOnMap() {
       closeModal('relocateModal');
-      startPickMode('relocate');
+      togglePickMode('relocate');
     }
 
-    function submitRelocation(e) {
+    function confirmRelocateCheckpoint(e) {
       e.preventDefault();
-      const id = document.getElementById('relocateId').value;
-      const coords = parseCoordString(document.getElementById('relocateCoordsInput').value);
-      if (!coords) {
-        toast('Please enter valid Lat, Lng coordinates');
-        return;
-      }
+      const sourceId = document.getElementById('relocateSourceId').value;
+      const newName = document.getElementById('relocateNewName').value.trim();
+      const newLat = parseFloat(document.getElementById('relocateNewLat').value);
+      const newLng = parseFloat(document.getElementById('relocateNewLng').value);
+      const note = document.getElementById('relocateNote').value.trim();
+      const ts = getTimestamp();
 
-      const oldCp = checkpoints.find(c => c.id === id);
+      const oldCp = checkpoints.find(c => c.id === sourceId);
       if (!oldCp) return;
 
-      const ts = nowString();
-      // 1) Turn old spot Dimmed/Historical
       oldCp.status = 'historical';
-      oldCp.note = `Relocated to new spot (${coords.lat}, ${coords.lng}) at ${ts}`;
       oldCp.updatedAt = ts;
-
-      // 2) Create new Glowing Green Active checkpoint
-      const newLabel = document.getElementById('relocateNoteInput').value.trim() || oldCp.label;
-      checkpoints.unshift({
-        id: 'cp-' + Date.now(),
-        label: newLabel,
-        lat: coords.lat,
-        lng: coords.lng,
-        status: 'active',
-        note: `Relocated from (${oldCp.lat}, ${oldCp.lng})`,
-        updatedAt: ts
+      oldCp.notes = (oldCp.notes ? oldCp.notes + ' | ' : '') + `Relocated to (${newLat}, ${newLng})`;
+      oldCp.history = oldCp.history || [];
+      oldCp.history.unshift({
+        time: ts,
+        action: `Removed from this spot & relocated to (${newLat}, ${newLng})`,
+        lat: oldCp.lat,
+        lng: oldCp.lng,
+        status: 'historical'
       });
 
-      saveData();
-      renderAll();
+      const newCp = {
+        id: 'cp-' + Date.now(),
+        name: newName,
+        lat: newLat,
+        lng: newLng,
+        type: oldCp.type || 'Fixed Ambush',
+        status: 'active',
+        notes: note || `Relocated from (${oldCp.lat}, ${oldCp.lng})`,
+        createdAt: ts,
+        updatedAt: ts,
+        history: [
+          {
+            time: ts,
+            action: `Relocated & Deployed Active from (${oldCp.lat}, ${oldCp.lng})`,
+            lat: newLat,
+            lng: newLng,
+            status: 'active'
+          },
+          ...oldCp.history
+        ]
+      };
+
+      checkpoints.unshift(newCp);
+      saveAppState();
+      renderCheckpoints();
       closeModal('relocateModal');
-      if (map) map.flyTo([coords.lat, coords.lng], 14, { duration: 0.7 });
-      toast('Relocated! Old spot dimmed & new active spot added.');
+      if (map) map.flyTo([newLat, newLng], 14, { duration: 0.8 });
+      showToast('Old location dimmed in history; new Active pin deployed!');
+    }
+
+    function openHistoryModal(id) {
+      const cp = checkpoints.find(c => c.id === id);
+      if (!cp) return;
+
+      document.getElementById('historyModalTitle').textContent = cp.name;
+      document.getElementById('historyModalSub').textContent = `Coords: ${cp.lat}, ${cp.lng} • Status: ${cp.status.toUpperCase()}`;
+
+      const container = document.getElementById('historyTimelineContainer');
+      const logs = cp.history || [];
+
+      container.innerHTML = logs.map(item => `
+        <div class="relative pl-4 pb-2">
+          <span class="absolute -left-[7px] top-1.5 w-3 h-3 rounded-full ${
+            item.status === 'active' ? 'bg-emerald-500 shadow-[0_0_8px_#22c55e]' : 'bg-slate-500'
+          }"></span>
+          <div class="bg-white border border-tlb-burgundy/15 rounded-xl p-2.5 text-xs space-y-1">
+            <p class="font-bold text-tlb-burgundy">${escapeHtml(item.action)}</p>
+            <div class="flex items-center justify-between text-[11px] text-tlb-burgundy/65">
+              <span>${item.time}</span>
+              <span class="font-mono">${item.lat}, ${item.lng}</span>
+            </div>
+          </div>
+        </div>
+      `).join('');
+
+      openModal('historyModal');
     }
 
     function deleteCheckpoint(id) {
       checkpoints = checkpoints.filter(c => c.id !== id);
-      saveData();
-      renderAll();
-      toast('Checkpoint removed from list');
+      saveAppState();
+      renderCheckpoints();
+      showToast('Checkpoint deleted');
+    }
+
+    function clearSampleData() {
+      checkpoints = checkpoints.filter(c => !c.isSample);
+      saveAppState();
+      renderCheckpoints();
+      showToast('Sample pins cleared');
     }
 
     // =========================================================================
-    // 8. GEOJSON / SHEET ZONES IMPORTER & EXPORT UTILITIES
+    // 8. GEOFENCE ZONES SHEET / GEOJSON IMPORTER
     // =========================================================================
-    function importZonesFromText() {
-      const raw = document.getElementById('zonesPasteInput').value.trim();
-      if (!raw) return;
+    function openImportZonesModal() {
+      openModal('importZonesModal');
+    }
+
+    function restoreDefaultEgyptZones() {
+      zones = [...DEFAULT_ZONES];
+      saveAppState();
+      populateFilterDropdowns();
+      renderCheckpoints();
+      closeModal('importZonesModal');
+      showToast('Restored all 49 Egypt Geofence Zones');
+    }
+
+    function processZonesImport() {
+      const raw = document.getElementById('zonesImportTextarea').value.trim();
+      if (!raw) {
+        showToast('Please paste Sheet rows or GeoJSON first');
+        return;
+      }
 
       try {
-        // Option A: GeoJSON FeatureCollection or Feature
         if (raw.startsWith('{')) {
-          const parsed = JSON.parse(raw);
-          const features = parsed.features || (parsed.type === 'Feature' ? [parsed] : []);
-          const nextZones = [];
-          features.forEach((f, i) => {
+          const fc = JSON.parse(raw);
+          const features = fc.features || (fc.type === 'Feature' ? [fc] : []);
+          const imported = [];
+          features.forEach((f, idx) => {
             if (!f.geometry) return;
-            const props = f.properties || {};
-            const name = props['Zone Name'] || props.name || props.Name || `Zone ${i + 1}`;
-            const city = props.City || props.city || 'Egypt';
-            const geoId = String(props['Geo ID'] || props.geoId || props.id || 40000 + i);
+            const p = f.properties || {};
+            const name = p['Zone Name'] || p.name || p.Name || `Zone ${idx + 1}`;
+            const city = p.City || p.city || 'Egypt';
+            const geoId = String(p['Geo ID'] || p.geoId || p.id || 50000 + idx);
             let poly = [];
             if (f.geometry.type === 'Polygon') {
               poly = f.geometry.coordinates[0].map(c => [c[1], c[0]]);
@@ -1064,95 +1565,106 @@
               poly = f.geometry.coordinates[0][0].map(c => [c[1], c[0]]);
             }
             if (poly.length >= 3) {
-              nextZones.push({ id: `z-imp-${i}`, geoId, name, city, polygon: poly });
+              imported.push({ id: `zone-imp-${geoId}-${idx}`, geoId, name, city, center: poly[0], polygon: poly });
             }
           });
-          if (nextZones.length > 0) {
-            zones = nextZones;
-            saveData();
-            renderAll();
-            closeModal('zonesModal');
-            toast(`Loaded ${nextZones.length} GeoJSON zones!`);
+          if (imported.length > 0) {
+            zones = imported;
+            saveAppState();
+            populateFilterDropdowns();
+            renderCheckpoints();
+            closeModal('importZonesModal');
+            showToast(`Imported ${imported.length} GeoJSON zones`);
             return;
           }
         }
 
-        // Option B: Google Sheet Rows (ID | Zone Name | City | Geo ID | Active | GeoJSON)
-        const lines = raw.split(/\r?\n/).filter(Boolean);
-        const sheetZones = [];
+        const lines = raw.split(/\r?\n/).filter(l => l.trim());
+        const parsed = [];
         lines.forEach((line, idx) => {
-          if (idx === 0 && /zone name|geojson/i.test(line)) return;
+          if (idx === 0 && /zone name|geo id|geojson/i.test(line)) return;
           const cols = line.includes('\t') ? line.split('\t') : line.split(',');
           if (cols.length >= 4) {
             const name = (cols[1] || cols[0]).trim();
             const city = (cols[2] || 'Egypt').trim();
-            const geoId = (cols[3] || String(40000 + idx)).trim();
-            const jsonPart = cols.slice(5).join(',').trim();
-            if (jsonPart && jsonPart.startsWith('{')) {
-              const geom = JSON.parse(jsonPart);
-              const coords = geom.coordinates ? geom.coordinates[0] : (geom.geometry ? geom.geometry.coordinates[0] : []);
-              const poly = coords.map(c => [c[1], c[0]]);
+            const geoId = (cols[3] || String(60000 + idx)).trim();
+            const geoJsonStr = cols.slice(5).join(',').trim();
+
+            if (geoJsonStr && geoJsonStr.startsWith('{')) {
+              const geom = JSON.parse(geoJsonStr);
+              const rawCoords = geom.coordinates ? geom.coordinates[0] : (geom.geometry ? geom.geometry.coordinates[0] : []);
+              const poly = rawCoords.map(c => [c[1], c[0]]);
               if (poly.length >= 3) {
-                sheetZones.push({ id: `z-sh-${geoId}-${idx}`, geoId, name, city, polygon: poly });
+                parsed.push({ id: `zone-sheet-${geoId}-${idx}`, geoId, name, city, center: poly[0], polygon: poly });
               }
             }
           }
         });
 
-        if (sheetZones.length > 0) {
-          zones = sheetZones;
-          saveData();
-          renderAll();
-          closeModal('zonesModal');
-          toast(`Imported ${sheetZones.length} zones from Sheet!`);
+        if (parsed.length > 0) {
+          zones = parsed;
+          saveAppState();
+          populateFilterDropdowns();
+          renderCheckpoints();
+          closeModal('importZonesModal');
+          showToast(`Imported ${parsed.length} zones from Sheet!`);
         } else {
-          toast('Could not find valid polygon coordinates in pasted text.');
+          showToast('Include the GeoJSON column when pasting rows');
         }
       } catch (err) {
-        console.error(err);
-        toast('Invalid JSON / Sheet format');
+        showToast('Invalid Sheet or GeoJSON format');
       }
     }
 
-    function resetDefaultZones() {
-      zones = [...DEFAULT_ZONES];
-      saveData();
-      renderAll();
-      closeModal('zonesModal');
-      toast('Restored 49 default Egypt zones');
+    // =========================================================================
+    // 9. EXPORT & UI HELPERS
+    // =========================================================================
+    function openBackupModal() {
+      openModal('backupModal');
     }
 
-    function exportJSON() {
-      const payload = { exportedAt: new Date().toISOString(), zones, checkpoints };
-      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    function exportFullJSON() {
+      const data = { exportedAt: new Date().toISOString(), zones, checkpoints };
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `egypt-checkpoints-${new Date().toISOString().slice(0, 10)}.json`;
+      a.download = `talabat-egypt-checkpoints-${new Date().toISOString().slice(0, 10)}.json`;
       a.click();
       URL.revokeObjectURL(url);
-      toast('Exported JSON backup');
+      showToast('Downloaded JSON backup');
     }
 
-    function clearAllCheckpoints() {
-      checkpoints = [];
-      saveData();
-      renderAll();
-      closeModal('clearModal');
-      toast('All checkpoints cleared');
+    function exportCheckpointsCSV() {
+      const headers = ['ID', 'Name', 'Type', 'Status', 'Zone', 'City', 'GeoID', 'Latitude', 'Longitude', 'Notes', 'CreatedAt', 'UpdatedAt'];
+      const rows = checkpoints.map(cp => {
+        const z = findZoneForCoordinates(cp.lat, cp.lng);
+        return [
+          cp.id,
+          `"${(cp.name || '').replace(/"/g, '""')}"`,
+          `"${cp.type || ''}"`,
+          cp.status,
+          `"${z ? z.name : ''}"`,
+          `"${z ? z.city : ''}"`,
+          z ? z.geoId : '',
+          cp.lat,
+          cp.lng,
+          `"${(cp.notes || '').replace(/"/g, '""')}"`,
+          cp.createdAt,
+          cp.updatedAt
+        ].join(',');
+      });
+
+      const blob = new Blob([[headers.join(','), ...rows].join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `talabat-egypt-checkpoints-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Exported CSV report');
     }
 
-    function restoreDemoCheckpoints() {
-      checkpoints = [...DEMO_CHECKPOINTS];
-      saveData();
-      renderAll();
-      closeModal('clearModal');
-      toast('Sample checkpoints restored');
-    }
-
-    // =========================================================================
-    // 9. MODALS, TOAST & HELPERS
-    // =========================================================================
     function openModal(id) {
       const el = document.getElementById(id);
       el.classList.remove('hidden');
@@ -1165,13 +1677,13 @@
       el.classList.remove('flex');
     }
 
-    function toast(msg) {
-      const el = document.getElementById('toast');
-      document.getElementById('toastText').textContent = msg;
-      el.classList.remove('translate-y-20', 'opacity-0');
-      clearTimeout(window._tTimer);
-      window._tTimer = setTimeout(() => {
-        el.classList.add('translate-y-20', 'opacity-0');
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toastMsg').textContent = msg;
+      toast.classList.remove('translate-y-24', 'opacity-0');
+      clearTimeout(window._toastTimeout);
+      window._toastTimeout = setTimeout(() => {
+        toast.classList.add('translate-y-24', 'opacity-0');
       }, 3000);
     }
 
@@ -1185,7 +1697,7 @@
     }
 
     window.addEventListener('DOMContentLoaded', () => {
-      loadData();
+      loadAppState();
       initMap();
       lucide.createIcons();
     });
