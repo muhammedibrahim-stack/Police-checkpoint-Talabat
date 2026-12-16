@@ -567,8 +567,8 @@
     const APPS_SCRIPT_SYNC_URL = 'https://script.google.com/a/macros/talabat.com/s/AKfycbxXStyd44hMoQirXQ4S309C6DxybQpQ8pmllrtjyzrLhs0kCYam9a7iiYQDuwnpZG_sfA/exec';
 
     const STORAGE_KEYS = {
-      ZONES: 'tlb_egypt_exact_zones_v6',
-      CHECKPOINTS: 'tlb_egypt_checkpoints_v6'
+      ZONES: 'tlb_egypt_exact_zones_v7',
+      CHECKPOINTS: 'tlb_egypt_checkpoints_v7'
     };
 
     let zones = [];
@@ -602,9 +602,9 @@
     };
 
     // =========================================================================
-    // 2. SHARED CLOUD SYNC (READ & WRITE TO GOOGLE APPS SCRIPT)
+    // 2. SHARED CLOUD SYNC (READ & WRITE TO 9-COLUMN GOOGLE SHEET)
     // =========================================================================
-    function setCloudStatus(text, isOk = true) {
+    function setCloudStatus(text) {
       const el = document.getElementById('cloudSyncText');
       if (el) el.textContent = text;
     }
@@ -623,7 +623,18 @@
         if (res.ok) {
           const data = await res.json();
           if (data && data.ok && Array.isArray(data.checkpoints)) {
-            checkpoints = data.checkpoints;
+            checkpoints = data.checkpoints.map(item => ({
+              id: String(item.id || ('cp-' + Date.now())),
+              name: String(item.name || ''),
+              status: String(item.status || 'active'),
+              zone: String(item.zone || ''),
+              city: String(item.city || ''),
+              lat: Number(item.lat),
+              lng: Number(item.lng),
+              createdAt: String(item.createdAt || ''),
+              updatedAt: String(item.updatedAt || ''),
+              history: Array.isArray(item.history) ? item.history : []
+            }));
             localStorage.setItem(STORAGE_KEYS.CHECKPOINTS, JSON.stringify(checkpoints));
             renderAll();
             setCloudStatus('Live Team Synced');
@@ -632,7 +643,7 @@
             return;
           }
         }
-        setCloudStatus('Login to talabat / Check Access');
+        setCloudStatus('Check Script Access (Anyone)');
       } catch (err) {
         console.warn('Cloud fetch note:', err);
         setCloudStatus('Local Cache (Check Script Access)');
@@ -643,7 +654,23 @@
 
     async function pushCheckpointsToCloud() {
       if (!APPS_SCRIPT_SYNC_URL) return;
-      setCloudStatus('Saving to Cloud...');
+      setCloudStatus('Saving to Sheet...');
+
+      // Enrich every checkpoint with its matched Zone & City so columns D & E in Sheet are filled
+      const enriched = checkpoints.map(cp => {
+        const z = findZoneForPoint(cp.lat, cp.lng);
+        return {
+          id: cp.id,
+          name: cp.name,
+          status: cp.status,
+          zone: z ? z.name : (cp.zone || 'Outside Defined Zones'),
+          city: z ? z.city : (cp.city || 'Egypt'),
+          lat: cp.lat,
+          lng: cp.lng,
+          createdAt: cp.createdAt || '',
+          updatedAt: cp.updatedAt || ''
+        };
+      });
 
       try {
         await fetch(APPS_SCRIPT_SYNC_URL, {
@@ -652,11 +679,11 @@
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
           body: JSON.stringify({
             action: 'sync_all',
-            checkpoints: checkpoints
+            checkpoints: enriched
           })
         });
-        setCloudStatus('Saved to Shared Sheet');
-        setTimeout(() => fetchCheckpointsFromCloud(true), 1800);
+        setCloudStatus('Saved to Sheet');
+        setTimeout(() => fetchCheckpointsFromCloud(true), 2000);
       } catch (err) {
         console.warn('Cloud push error:', err);
         setCloudStatus('Sync Error');
@@ -1038,11 +1065,12 @@
     }
 
     // =========================================================================
-    // 5. SINGLE-LINK GOOGLE MAPS RESOLVER, ZONE AUTO-ASSIGN & CHECKPOINTS
+    // 5. SINGLE-LINK GOOGLE MAPS RESOLVER, LOCAL EGYPT TIME & CHECKPOINTS
     // =========================================================================
     function getNowStr() {
       const d = new Date();
-      return d.toISOString().slice(0, 16).replace('T', ' ');
+      const pad = n => String(n).padStart(2, '0');
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
     }
 
     function extractPlaceNameFromShareText(raw) {
@@ -1174,7 +1202,9 @@
 
     function deployCheckpointDirect(lat, lng, customName) {
       const matchedZone = findZoneForPoint(lat, lng);
-      const zoneTag = matchedZone ? `${matchedZone.name} (${matchedZone.city})` : 'Outside Defined Zones';
+      const zoneName = matchedZone ? matchedZone.name : 'Outside Defined Zones';
+      const cityName = matchedZone ? matchedZone.city : 'Egypt';
+      const zoneTag = `${zoneName} (${cityName})`;
       const finalName = customName && customName.trim()
         ? customName.trim()
         : (matchedZone ? `${matchedZone.name} Checkpoint` : `Checkpoint (${lat.toFixed(4)}, ${lng.toFixed(4)})`);
@@ -1183,9 +1213,11 @@
       const newCp = {
         id: 'cp-' + Date.now(),
         name: finalName,
+        status: 'active',
+        zone: zoneName,
+        city: cityName,
         lat,
         lng,
-        status: 'active',
         createdAt: now,
         updatedAt: now,
         history: [{ time: now, action: `Deployed as Active (Green P) in ${zoneTag}`, lat, lng }]
@@ -1195,7 +1227,7 @@
       saveState(true);
       renderAll();
       if (map) map.setView([lat, lng], 14);
-      showToast(`Deployed in ${zoneTag} & synced to team sheet!`);
+      showToast(`Deployed in ${zoneTag} & synced to sheet!`);
     }
 
     async function handleAddCheckpoint(e) {
@@ -1259,11 +1291,13 @@
       if (cp.status === 'active') {
         cp.status = 'historical';
         cp.updatedAt = now;
+        cp.history = cp.history || [];
         cp.history.push({ time: now, action: 'Marked as Removed / Inactive (Dimmed)', lat: cp.lat, lng: cp.lng });
         showToast(`"${cp.name}" dimmed & synced`);
       } else {
         cp.status = 'active';
         cp.updatedAt = now;
+        cp.history = cp.history || [];
         cp.history.push({ time: now, action: 'Re-activated (Green P)', lat: cp.lat, lng: cp.lng });
         showToast(`"${cp.name}" re-activated & synced`);
       }
@@ -1311,10 +1345,13 @@
 
       const now = getNowStr();
       const newZone = findZoneForPoint(newLat, newLng);
-      const newZoneLabel = newZone ? `${newZone.name} (${newZone.city})` : 'Outside Zones';
+      const newZoneName = newZone ? newZone.name : 'Outside Defined Zones';
+      const newCityName = newZone ? newZone.city : 'Egypt';
+      const newZoneLabel = `${newZoneName} (${newCityName})`;
 
       oldCp.status = 'historical';
       oldCp.updatedAt = now;
+      oldCp.history = oldCp.history || [];
       oldCp.history.push({
         time: now,
         action: `Relocated to ${newZoneLabel} (${newLat.toFixed(4)}, ${newLng.toFixed(4)}) — Old site dimmed`,
@@ -1325,9 +1362,11 @@
       const movedCp = {
         id: 'cp-' + Date.now(),
         name: newZone ? `${newZone.name} Checkpoint` : oldCp.name,
+        status: 'active',
+        zone: newZoneName,
+        city: newCityName,
         lat: newLat,
         lng: newLng,
-        status: 'active',
         createdAt: now,
         updatedAt: now,
         history: [
@@ -1407,7 +1446,7 @@
       filtered.forEach(cp => {
         const isActive = cp.status === 'active';
         const matchedZone = findZoneForPoint(cp.lat, cp.lng);
-        const zoneBadge = matchedZone ? `${matchedZone.name} (${matchedZone.city})` : 'Outside Defined Zones';
+        const zoneBadge = matchedZone ? `${matchedZone.name} (${matchedZone.city})` : (cp.zone ? `${cp.zone} (${cp.city || 'Egypt'})` : 'Outside Defined Zones');
 
         const icon = L.divIcon({
           className: '',
