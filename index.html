@@ -199,24 +199,30 @@
         </button>
       </div>
 
+      <!-- User Guide Button -->
+      <button onclick="openModal('modalGuide')" class="px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-tlb-lime text-xs font-extrabold flex items-center gap-1.5 transition border border-tlb-lime/30" title="How to use this dashboard">
+        <i data-lucide="book-open" class="w-3.5 h-3.5"></i>
+        <span class="hidden sm:inline">Guide</span>
+      </button>
+
       <button onclick="syncFromPublishedSheet(false)" class="px-3 py-1.5 rounded-xl bg-tlb-lime text-tlb-burgundy hover:opacity-90 text-xs font-extrabold flex items-center gap-1.5 transition shadow-sm" title="Fetch exact Column F GeoJSON from Google Sheet">
         <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
-        <span class="hidden sm:inline">Sync Sheet</span>
+        <span class="hidden md:inline">Sync Sheet</span>
       </button>
 
       <button onclick="toggleZonesVisibility()" id="btnToggleZones" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-tlb-cream text-xs font-semibold flex items-center gap-1.5 transition">
         <i data-lucide="layers" class="w-3.5 h-3.5 text-tlb-orange"></i>
-        <span class="hidden md:inline">Zones: ON</span>
+        <span class="hidden lg:inline">Zones: ON</span>
       </button>
 
       <button onclick="fitMapToAllZones()" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-tlb-cream text-xs font-semibold flex items-center gap-1.5 transition" title="Zoom to fit all Egypt zones">
         <i data-lucide="maximize-2" class="w-3.5 h-3.5 text-tlb-lime"></i>
-        <span class="hidden md:inline">Fit Zones</span>
+        <span class="hidden lg:inline">Fit Zones</span>
       </button>
 
       <button onclick="openModal('modalImportZones')" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-tlb-cream text-xs font-semibold flex items-center gap-1.5 transition">
         <i data-lucide="file-code" class="w-3.5 h-3.5 text-tlb-orange"></i>
-        <span class="hidden sm:inline">Paste GeoJSON</span>
+        <span class="hidden xl:inline">Paste GeoJSON</span>
       </button>
 
       <button onclick="openModal('modalExport')" class="px-3 py-1.5 rounded-xl bg-tlb-orange hover:bg-tlb-orangeHover text-white text-xs font-bold flex items-center gap-1.5 transition shadow-sm">
@@ -412,6 +418,104 @@
         </div>
       </div>
     </section>
+  </div>
+
+  <!-- User Guide Modal (English + Arabic Operational Guide) -->
+  <div id="modalGuide" class="hidden fixed inset-0 z-[1000] bg-black/65 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-tlb-cream border-2 border-tlb-orange rounded-2xl max-w-2xl w-full max-h-[88vh] flex flex-col shadow-2xl overflow-hidden">
+      <!-- Modal Header -->
+      <div class="bg-tlb-burgundy text-tlb-cream px-5 py-3.5 flex items-center justify-between border-b-2 border-tlb-orange shrink-0">
+        <div class="flex items-center gap-2.5">
+          <div class="bg-tlb-orange text-white font-extrabold text-xs px-2.5 py-0.5 rounded-lg" style="transform: rotate(-4.7deg);">talabat</div>
+          <h3 class="text-sm md:text-base font-extrabold text-tlb-lime">Operations User Guide &bull; دليل استخدام اللوحة</h3>
+        </div>
+        <button onclick="closeModal('modalGuide')" class="text-tlb-cream/70 hover:text-white">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Modal Scrollable Content -->
+      <div class="p-5 overflow-y-auto space-y-4 text-xs text-tlb-burgundy">
+
+        <!-- Step 1 -->
+        <div class="bg-white rounded-xl p-3.5 border border-tlb-burgundy/15 shadow-sm space-y-1.5">
+          <div class="flex items-center justify-between">
+            <span class="font-extrabold text-tlb-orange flex items-center gap-1.5">
+              <span class="w-5 h-5 rounded-full bg-tlb-orange text-white inline-flex items-center justify-center text-[11px]">1</span>
+              Adding a New Checkpoint (إضافة كمين جديد)
+            </span>
+            <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-tlb-creamDark">1-Click Paste</span>
+          </div>
+          <p class="leading-relaxed text-tlb-burgundy/85">
+            Copy any location link or coordinates from <strong>Google Maps</strong> (e.g., <code class="bg-tlb-creamDark px-1 rounded">https://maps.app.goo.gl/...</code> or <code class="bg-tlb-creamDark px-1 rounded">30.045, 30.975</code>) and paste it into the <strong>Add Checkpoint (Paste Link)</strong> box, then click <strong>Deploy Active Checkpoint (Green P)</strong>. Alternatively, click <strong>Pick on Map</strong> and tap directly on the street.
+          </p>
+          <p dir="rtl" class="text-[11px] font-semibold text-tlb-burgundy/75 pt-1 border-t border-tlb-burgundy/10">
+            انسخ لينك اللوكيشن من جوجل ماب والصقه في خانة الإضافة واضغط <strong>Deploy</strong>، وسيظهر الكمين فوراً على الخريطة ويتعرف تلقائياً على الزون التابع له.
+          </p>
+        </div>
+
+        <!-- Step 2 -->
+        <div class="bg-white rounded-xl p-3.5 border border-tlb-burgundy/15 shadow-sm space-y-1.5">
+          <div class="flex items-center justify-between">
+            <span class="font-extrabold text-green-700 flex items-center gap-1.5">
+              <span class="w-5 h-5 rounded-full bg-green-600 text-white inline-flex items-center justify-center text-[11px]">2</span>
+              Flashing Green (P) vs. Dimmed Markers (حالة الكمين)
+            </span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+            <div class="bg-green-50 border border-green-300 rounded-lg p-2.5">
+              <div class="flex items-center gap-1.5 font-extrabold text-green-800">
+                <span class="w-4 h-4 rounded-full bg-green-600 text-white text-[9px] inline-flex items-center justify-center">P</span>
+                <span>ACTIVE (Flashing Green)</span>
+              </div>
+              <p class="text-[11px] text-green-900/80 mt-1">Checkpoint is currently active on the ground in that zone.</p>
+            </div>
+            <div class="bg-slate-100 border border-slate-300 rounded-lg p-2.5">
+              <div class="flex items-center gap-1.5 font-extrabold text-slate-700">
+                <span class="w-4 h-4 rounded-full bg-slate-500 text-white text-[9px] inline-flex items-center justify-center">P</span>
+                <span>DIMMED (Historical / Removed)</span>
+              </div>
+              <p class="text-[11px] text-slate-700 mt-1">Checkpoint was removed or moved, kept on map for historical tracking.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Step 3 -->
+        <div class="bg-white rounded-xl p-3.5 border border-tlb-burgundy/15 shadow-sm space-y-1.5">
+          <span class="font-extrabold text-tlb-orange flex items-center gap-1.5">
+            <span class="w-5 h-5 rounded-full bg-tlb-orange text-white inline-flex items-center justify-center text-[11px]">3</span>
+            Relocating or Removing a Checkpoint (تغيير مكان الكمين أو إطفاؤه)
+          </span>
+          <p class="leading-relaxed text-tlb-burgundy/85">
+            Click <strong>Relocate</strong> on any active checkpoint card and paste its new Google Maps link. The old spot automatically turns into a <strong>Dimmed Marker</strong> (preserving history) while a new <strong>Flashing Green P</strong> appears at the new location. Or click <strong>Dim / Remove</strong> if the checkpoint cleared out.
+          </p>
+          <p dir="rtl" class="text-[11px] font-semibold text-tlb-burgundy/75 pt-1 border-t border-tlb-burgundy/10">
+            عند الضغط على <strong>Relocate</strong> ولصق اللوكيشن الجديد، يتم إطفاء المكان القديم (Dimmed) والاحتفاظ به في الأرشيف، وإضاءة المكان الجديد باللون الأخضر الفلاش.
+          </p>
+        </div>
+
+        <!-- Step 4 -->
+        <div class="bg-white rounded-xl p-3.5 border border-tlb-burgundy/15 shadow-sm space-y-1.5">
+          <span class="font-extrabold text-tlb-burgundy flex items-center gap-1.5">
+            <span class="w-5 h-5 rounded-full bg-tlb-burgundy text-tlb-lime inline-flex items-center justify-center text-[11px]">4</span>
+            Zones Table &amp; Live Sheet Sync (جدول الزونات ومزامنة الشيت)
+          </span>
+          <p class="leading-relaxed text-tlb-burgundy/85">
+            Switch to the <strong>Zones Table</strong> tab at the top to view all Egypt geofence zones sorted by how many <strong>Active (Green P)</strong> checkpoints are currently inside each zone. Click <strong>Sync Sheet</strong> anytime to pull updated polygons from Google Sheets.
+          </p>
+          <p dir="rtl" class="text-[11px] font-semibold text-tlb-burgundy/75 pt-1 border-t border-tlb-burgundy/10">
+            من تبويب <strong>Zones Table</strong> بالأعلى يمكنك رؤية جدول كل الزونات وبجانب كل زون عدد الكماين الـ Active الموجودة بداخله حالياً.
+          </p>
+        </div>
+      </div>
+
+      <!-- Modal Footer -->
+      <div class="bg-tlb-creamDark px-5 py-3 flex justify-end border-t border-tlb-burgundy/15 shrink-0">
+        <button onclick="closeModal('modalGuide')" class="px-5 py-2 rounded-xl bg-tlb-orange hover:bg-tlb-orangeHover text-white font-bold text-xs shadow-sm">
+          Got It &bull; فهمت
+        </button>
+      </div>
+    </div>
   </div>
 
   <!-- Relocate Checkpoint Modal (Single Link Input) -->
@@ -1471,7 +1575,6 @@
       const query = (document.getElementById('zoneTableSearch')?.value || '').trim().toLowerCase();
       const onlyActive = document.getElementById('filterOnlyActiveZones')?.checked || false;
 
-      // Count active & historical checkpoints per zone
       const statsByZone = {};
       zones.forEach(z => {
         statsByZone[z.id] = { active: 0, historical: 0 };
@@ -1496,7 +1599,6 @@
         summaryBadge.textContent = `${zones.length} Zones • ${totalActive} Active Checkpoints Total`;
       }
 
-      // Sort zones: highest active checkpoints first, then alphabetical
       const sortedZones = [...zones]
         .map(z => ({
           ...z,
@@ -1542,7 +1644,6 @@
         `;
       }).join('');
 
-      // Append "Outside Defined Zones" row if any checkpoints fall outside polygons
       if (!onlyActive && !query && (outsideActive > 0 || outsideHistorical > 0)) {
         tbody.innerHTML += `
           <tr class="bg-tlb-creamDark/40 font-semibold">
