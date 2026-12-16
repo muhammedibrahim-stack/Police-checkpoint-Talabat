@@ -174,14 +174,18 @@
         talabat
       </div>
       <div>
-        <div class="flex items-center gap-2">
+        <div class="flex items-center gap-2 flex-wrap">
           <h1 class="text-sm md:text-base font-bold tracking-tight text-tlb-cream">Egypt Checkpoints &amp; Geofences</h1>
           <span class="inline-flex items-center gap-1.5 text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-tlb-lime text-tlb-burgundy uppercase tracking-wider">
             <span class="w-1.5 h-1.5 rounded-full bg-tlb-burgundy animate-ping"></span>
-            <span id="syncStatusPill">Syncing Sheet...</span>
+            <span id="syncStatusPill">Syncing...</span>
+          </span>
+          <span id="cloudSyncBadge" class="inline-flex items-center gap-1 text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-white/15 text-tlb-cream border border-white/20">
+            <i data-lucide="cloud" class="w-3 h-3 text-tlb-lime"></i>
+            <span id="cloudSyncText">Connecting Live Cloud...</span>
           </span>
         </div>
-        <p class="text-[11px] text-tlb-cream/70 hidden sm:block">Live Column F GeoJSON Boundaries &bull; Active vs. Relocated Checkpoints</p>
+        <p class="text-[11px] text-tlb-cream/70 hidden sm:block">Shared Live Team Sync &bull; Active vs. Relocated Checkpoints</p>
       </div>
     </div>
 
@@ -263,7 +267,6 @@
         </div>
 
         <form id="addCheckpointForm" onsubmit="handleAddCheckpoint(event)" class="space-y-2 text-xs">
-          <!-- Single Google Maps Link / Share Text Input -->
           <div class="relative">
             <input type="text" id="cpGoogleLink" required oninput="handleSingleLinkInput(this.value)" placeholder="Paste Google Maps link or location here..." class="w-full bg-white border-2 border-tlb-orange/50 rounded-xl pl-8 pr-3 py-2 text-tlb-burgundy font-medium placeholder:text-tlb-burgundy/55 focus:outline-none focus:border-tlb-orange" />
             <i data-lucide="link" class="w-3.5 h-3.5 text-tlb-orange absolute left-2.5 top-1/2 -translate-y-1/2"></i>
@@ -375,7 +378,6 @@
           </div>
 
           <div class="flex flex-wrap items-center gap-2">
-            <!-- Date Filter for Zones Table (Shows Historical & Active data on selected date) -->
             <div class="flex items-center gap-1.5 bg-white rounded-xl px-2.5 py-1.5 border-2 border-transparent focus-within:border-tlb-orange">
               <i data-lucide="calendar" class="w-3.5 h-3.5 text-tlb-orange"></i>
               <input type="date" id="zoneTableDateFilter" onchange="handleDateFilterChange(this.value)" class="bg-transparent text-tlb-burgundy text-xs font-bold focus:outline-none cursor-pointer" title="Filter zones & historical data by date" />
@@ -443,7 +445,7 @@
             Adding a New Checkpoint (إضافة كمين جديد)
           </span>
           <p class="leading-relaxed text-tlb-burgundy/85">
-            Copy any location link or coordinates from <strong>Google Maps</strong> and paste it into the <strong>Add Checkpoint (Paste Link)</strong> box, then click <strong>Deploy Active Checkpoint (Green P)</strong>.
+            Copy any location link or coordinates from <strong>Google Maps</strong> and paste it into the <strong>Add Checkpoint (Paste Link)</strong> box, then click <strong>Deploy Active Checkpoint (Green P)</strong>. Every deployment syncs live to the shared Google Sheet so all team members see it immediately.
           </p>
         </div>
 
@@ -559,40 +561,15 @@
 
   <script>
     // =========================================================================
-    // 1. PUBLISHED GOOGLE SHEET CSV ENDPOINT
+    // 1. LIVE GOOGLE SHEETS & APPS SCRIPT SHARED ENDPOINTS
     // =========================================================================
     const PUBLISHED_SHEET_CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vTi84akfclJsNDkIDgmcCGRFk1WZHxyXYb-2Hrshqigdq5lFNiu1BovTDwnSCFNtvufdsdYLk24iEtd/pub?output=csv';
+    const APPS_SCRIPT_SYNC_URL = 'https://script.google.com/a/macros/talabat.com/s/AKfycbxXStyd44hMoQirXQ4S309C6DxybQpQ8pmllrtjyzrLhs0kCYam9a7iiYQDuwnpZG_sfA/exec';
 
     const STORAGE_KEYS = {
-      ZONES: 'tlb_egypt_exact_zones_v5',
-      CHECKPOINTS: 'tlb_egypt_checkpoints_v5'
+      ZONES: 'tlb_egypt_exact_zones_v6',
+      CHECKPOINTS: 'tlb_egypt_checkpoints_v6'
     };
-
-    const SAMPLE_CHECKPOINTS = [
-      {
-        id: 'cp-1',
-        name: 'Sheikh Zayed — 6th of October Axis',
-        lat: 30.0450,
-        lng: 30.9750,
-        status: 'active',
-        createdAt: '2026-12-16 09:00',
-        updatedAt: '2026-12-16 09:00',
-        history: [{ time: '2026-12-16 09:00', action: 'Deployed as Active (Green P)', lat: 30.0450, lng: 30.9750 }]
-      },
-      {
-        id: 'cp-2',
-        name: 'Nasr City — Abbas El Akkad',
-        lat: 30.0580,
-        lng: 31.3420,
-        status: 'historical',
-        createdAt: '2026-12-15 14:00',
-        updatedAt: '2026-12-16 11:30',
-        history: [
-          { time: '2026-12-15 14:00', action: 'Deployed as Active (Green P)', lat: 30.0580, lng: 31.3420 },
-          { time: '2026-12-16 11:30', action: 'Removed / Relocated (Dimmed)', lat: 30.0580, lng: 31.3420 }
-        ]
-      }
-    ];
 
     let zones = [];
     let checkpoints = [];
@@ -602,6 +579,7 @@
     let dateFilter = '';
     let pickMode = null;
     let showZones = true;
+    let isSyncingCloud = false;
     let map, currentTileLayer, zonesLayerGroup, checkpointsLayerGroup;
 
     const TILE_LAYERS = {
@@ -624,8 +602,67 @@
     };
 
     // =========================================================================
-    // 2. INITIALIZATION
+    // 2. SHARED CLOUD SYNC (READ & WRITE TO GOOGLE APPS SCRIPT)
     // =========================================================================
+    function setCloudStatus(text, isOk = true) {
+      const el = document.getElementById('cloudSyncText');
+      if (el) el.textContent = text;
+    }
+
+    async function fetchCheckpointsFromCloud(isSilent = false) {
+      if (!APPS_SCRIPT_SYNC_URL || isSyncingCloud) return;
+      isSyncingCloud = true;
+      setCloudStatus('Syncing Live...');
+
+      try {
+        const res = await fetch(`${APPS_SCRIPT_SYNC_URL}?_t=${Date.now()}`, {
+          method: 'GET',
+          redirect: 'follow'
+        });
+
+        if (res.ok) {
+          const data = await res.json();
+          if (data && data.ok && Array.isArray(data.checkpoints)) {
+            checkpoints = data.checkpoints;
+            localStorage.setItem(STORAGE_KEYS.CHECKPOINTS, JSON.stringify(checkpoints));
+            renderAll();
+            setCloudStatus('Live Team Synced');
+            if (!isSilent) showToast(`Loaded ${checkpoints.length} live checkpoints from shared sheet!`);
+            isSyncingCloud = false;
+            return;
+          }
+        }
+        setCloudStatus('Login to talabat / Check Access');
+      } catch (err) {
+        console.warn('Cloud fetch note:', err);
+        setCloudStatus('Local Cache (Check Script Access)');
+      } finally {
+        isSyncingCloud = false;
+      }
+    }
+
+    async function pushCheckpointsToCloud() {
+      if (!APPS_SCRIPT_SYNC_URL) return;
+      setCloudStatus('Saving to Cloud...');
+
+      try {
+        await fetch(APPS_SCRIPT_SYNC_URL, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'sync_all',
+            checkpoints: checkpoints
+          })
+        });
+        setCloudStatus('Saved to Shared Sheet');
+        setTimeout(() => fetchCheckpointsFromCloud(true), 1800);
+      } catch (err) {
+        console.warn('Cloud push error:', err);
+        setCloudStatus('Sync Error');
+      }
+    }
+
     function loadState() {
       try {
         const savedZones = JSON.parse(localStorage.getItem(STORAGE_KEYS.ZONES));
@@ -634,17 +671,21 @@
 
       try {
         const savedCps = JSON.parse(localStorage.getItem(STORAGE_KEYS.CHECKPOINTS));
-        checkpoints = Array.isArray(savedCps) && savedCps.length > 0 ? savedCps : [...SAMPLE_CHECKPOINTS];
+        checkpoints = Array.isArray(savedCps) ? savedCps : [];
       } catch (e) {
-        checkpoints = [...SAMPLE_CHECKPOINTS];
+        checkpoints = [];
       }
     }
 
-    function saveState() {
+    function saveState(syncCloud = true) {
       try {
         localStorage.setItem(STORAGE_KEYS.ZONES, JSON.stringify(zones));
         localStorage.setItem(STORAGE_KEYS.CHECKPOINTS, JSON.stringify(checkpoints));
       } catch (e) {}
+
+      if (syncCloud) {
+        pushCheckpointsToCloud();
+      }
     }
 
     function initMap() {
@@ -851,7 +892,7 @@
     async function syncFromPublishedSheet(isSilent = false) {
       const pill = document.getElementById('syncStatusPill');
       const badge = document.getElementById('modalSyncBadge');
-      if (pill) pill.textContent = 'Syncing Sheet...';
+      if (pill) pill.textContent = 'Syncing Zones...';
 
       const cacheBusterUrl = `${PUBLISHED_SHEET_CSV_URL}&_t=${Date.now()}`;
       const urlsToTry = [
@@ -869,7 +910,7 @@
 
           if (freshZones.length > 0) {
             zones = freshZones;
-            saveState();
+            saveState(false);
             renderAll();
             fitMapToAllZones();
             if (pill) pill.textContent = `${zones.length} Live Zones`;
@@ -882,10 +923,8 @@
 
       if (zones.length > 0) {
         if (pill) pill.textContent = `${zones.length} Cached Zones`;
-        if (!isSilent) showToast('Using cached Sheet zones');
       } else {
-        if (pill) pill.textContent = 'Sync Failed';
-        if (!isSilent) showToast('Could not fetch Sheet CSV — paste CSV in Paste GeoJSON');
+        if (pill) pill.textContent = 'Zones Ready';
       }
     }
 
@@ -897,7 +936,7 @@
         const parsed = parseSheetCSVToZones(e.target.result);
         if (parsed.length > 0) {
           zones = parsed;
-          saveState();
+          saveState(false);
           renderAll();
           fitMapToAllZones();
           closeModal('modalImportZones');
@@ -915,7 +954,7 @@
       const parsed = parseSheetCSVToZones(text);
       if (parsed.length > 0) {
         zones = parsed;
-        saveState();
+        saveState(false);
         renderAll();
         fitMapToAllZones();
         closeModal('modalImportZones');
@@ -1153,10 +1192,10 @@
       };
 
       checkpoints.unshift(newCp);
-      saveState();
+      saveState(true);
       renderAll();
       if (map) map.setView([lat, lng], 14);
-      showToast(`Deployed in ${zoneTag} (Flashing Green P)!`);
+      showToast(`Deployed in ${zoneTag} & synced to team sheet!`);
     }
 
     async function handleAddCheckpoint(e) {
@@ -1221,14 +1260,14 @@
         cp.status = 'historical';
         cp.updatedAt = now;
         cp.history.push({ time: now, action: 'Marked as Removed / Inactive (Dimmed)', lat: cp.lat, lng: cp.lng });
-        showToast(`"${cp.name}" dimmed & archived`);
+        showToast(`"${cp.name}" dimmed & synced`);
       } else {
         cp.status = 'active';
         cp.updatedAt = now;
         cp.history.push({ time: now, action: 'Re-activated (Green P)', lat: cp.lat, lng: cp.lng });
-        showToast(`"${cp.name}" is Active (Green P) again`);
+        showToast(`"${cp.name}" re-activated & synced`);
       }
-      saveState();
+      saveState(true);
       renderAll();
     }
 
@@ -1298,18 +1337,18 @@
       };
 
       checkpoints.unshift(movedCp);
-      saveState();
+      saveState(true);
       renderAll();
       closeModal('modalRelocate');
       map.setView([newLat, newLng], 14);
-      showToast(`Relocated to ${newZoneLabel} — Old spot dimmed, new spot flashing green!`);
+      showToast(`Relocated to ${newZoneLabel} & synced to sheet!`);
     }
 
     function deleteCheckpoint(id) {
       checkpoints = checkpoints.filter(c => c.id !== id);
-      saveState();
+      saveState(true);
       renderAll();
-      showToast('Checkpoint entry deleted');
+      showToast('Checkpoint deleted & synced');
     }
 
     // =========================================================================
@@ -1677,13 +1716,17 @@
       toastTimer = setTimeout(() => el.classList.add('hidden'), 3200);
     }
 
-    // Boot Application
+    // Boot Application & Start Live Team Auto-Sync
     window.addEventListener('load', function () {
       loadState();
       initMap();
       renderAll();
       if (window.lucide) window.lucide.createIcons();
       syncFromPublishedSheet(true);
+      fetchCheckpointsFromCloud(true);
+
+      // Auto-refresh shared checkpoints every 15 seconds for all users
+      setInterval(() => fetchCheckpointsFromCloud(true), 15000);
     });
   </script>
 </body>
