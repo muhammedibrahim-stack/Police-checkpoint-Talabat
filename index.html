@@ -309,7 +309,7 @@
         </form>
       </div>
 
-      <!-- Filters -->
+      <!-- Filters (Status, City, Zone & Historical Date Filter) -->
       <div class="p-2.5 bg-tlb-creamDark/40 border-b border-tlb-burgundy/10 space-y-2 shrink-0">
         <div class="flex items-center gap-1">
           <button onclick="setStatusFilter('all')" id="filterAll" class="flex-1 py-1 rounded-lg text-[11px] font-bold bg-tlb-burgundy text-tlb-lime">All</button>
@@ -324,6 +324,14 @@
           <select id="zoneFilterSelect" onchange="handleZoneFilterChange(this.value)" class="bg-white border border-tlb-burgundy/20 rounded-lg px-2 py-1 text-[11px] font-semibold text-tlb-burgundy focus:outline-none">
             <option value="">All Zones</option>
           </select>
+        </div>
+
+        <!-- Date Filter Row -->
+        <div class="flex items-center gap-1.5">
+          <div class="relative flex-1">
+            <input type="date" id="sidebarDateFilter" onchange="handleDateFilterChange(this.value)" class="w-full bg-white border border-tlb-burgundy/20 rounded-lg px-2 py-1 text-[11px] font-semibold text-tlb-burgundy focus:outline-none" title="Filter checkpoints by historical/active date" />
+          </div>
+          <button type="button" onclick="clearDateFilter()" id="btnClearDateFilter" class="hidden px-2.5 py-1 rounded-lg bg-tlb-orange text-white text-[10px] font-bold shrink-0">All Dates</button>
         </div>
       </div>
 
@@ -375,27 +383,41 @@
     <!-- Second Tab: Zones Summary Table View -->
     <section id="zonesTableView" class="hidden absolute inset-0 z-30 bg-tlb-cream overflow-y-auto p-4 md:p-6">
       <div class="max-w-5xl mx-auto space-y-4">
-        <!-- Top Header & Search -->
-        <div class="bg-tlb-burgundy text-tlb-cream rounded-2xl p-4 md:p-5 shadow-lg border-b-4 border-tlb-orange flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <!-- Top Header, Date Filter & Search -->
+        <div class="bg-tlb-burgundy text-tlb-cream rounded-2xl p-4 md:p-5 shadow-lg border-b-4 border-tlb-orange flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div>
             <div class="flex items-center gap-2">
-              <span class="px-2.5 py-0.5 rounded-full bg-tlb-lime text-tlb-burgundy text-[10px] font-extrabold uppercase tracking-wider">Live Geofence Audit</span>
+              <span class="px-2.5 py-0.5 rounded-full bg-tlb-lime text-tlb-burgundy text-[10px] font-extrabold uppercase tracking-wider">Live &amp; Historical Geofence Audit</span>
               <span id="tableTotalSummaryBadge" class="text-xs text-tlb-cream/80 font-semibold"></span>
             </div>
-            <h2 class="text-lg md:text-xl font-extrabold mt-1">All Zones &amp; Active Checkpoints Breakdown</h2>
-            <p class="text-xs text-tlb-cream/70">Real-time count of flashing Green (P) active checkpoints per zone</p>
+            <h2 class="text-lg md:text-xl font-extrabold mt-1">All Zones &amp; Checkpoints History Breakdown</h2>
+            <p class="text-xs text-tlb-cream/70">Filter by date to inspect saved historical and active checkpoints per zone</p>
           </div>
 
           <div class="flex flex-wrap items-center gap-2">
+            <!-- Date Filter for Zones Table (Shows Historical & Active data on selected date) -->
+            <div class="flex items-center gap-1.5 bg-white rounded-xl px-2.5 py-1.5 border-2 border-transparent focus-within:border-tlb-orange">
+              <i data-lucide="calendar" class="w-3.5 h-3.5 text-tlb-orange"></i>
+              <input type="date" id="zoneTableDateFilter" onchange="handleDateFilterChange(this.value)" class="bg-transparent text-tlb-burgundy text-xs font-bold focus:outline-none cursor-pointer" title="Filter zones & historical data by date" />
+              <button type="button" onclick="clearDateFilter()" id="tableClearDateBtn" class="hidden px-2 py-0.5 rounded-lg bg-tlb-burgundy text-tlb-lime text-[10px] font-extrabold">All Dates</button>
+            </div>
+
             <div class="relative">
-              <input type="text" id="zoneTableSearch" oninput="renderZonesSummaryTable()" placeholder="Search zone or city..." class="bg-white text-tlb-burgundy rounded-xl pl-8 pr-3 py-2 text-xs font-semibold w-56 focus:outline-none border-2 border-transparent focus:border-tlb-orange" />
+              <input type="text" id="zoneTableSearch" oninput="renderZonesSummaryTable()" placeholder="Search zone or city..." class="bg-white text-tlb-burgundy rounded-xl pl-8 pr-3 py-2 text-xs font-semibold w-48 focus:outline-none border-2 border-transparent focus:border-tlb-orange" />
               <i data-lucide="search" class="w-3.5 h-3.5 text-tlb-burgundy/60 absolute left-2.5 top-1/2 -translate-y-1/2"></i>
             </div>
+
             <label class="inline-flex items-center gap-1.5 bg-white/10 px-3 py-2 rounded-xl text-xs font-bold cursor-pointer select-none">
               <input type="checkbox" id="filterOnlyActiveZones" onchange="renderZonesSummaryTable()" class="accent-tlb-orange rounded" />
-              <span>Only Zones with Active Checkpoints</span>
+              <span>Only Zones with Records</span>
             </label>
           </div>
+        </div>
+
+        <!-- Historical Date Snapshot Notice Banner -->
+        <div id="historicalDateBanner" class="hidden bg-tlb-orange/15 border border-tlb-orange rounded-xl px-4 py-2.5 text-xs font-bold text-tlb-burgundy flex flex-wrap items-center justify-between gap-2">
+          <span id="historicalDateBannerText"></span>
+          <button onclick="clearDateFilter()" class="px-3 py-1 rounded-lg bg-tlb-burgundy text-tlb-lime text-[11px] font-extrabold">Show All Dates (Full History)</button>
         </div>
 
         <!-- Zones Table Card -->
@@ -409,6 +431,7 @@
                   <th class="py-3 px-4">City</th>
                   <th class="py-3 px-4 text-center">Active Checkpoints (Green P)</th>
                   <th class="py-3 px-4 text-center">Dimmed / Historical</th>
+                  <th class="py-3 px-4 text-center">Last Recorded Date</th>
                   <th class="py-3 px-4 text-right">Map Action</th>
                 </tr>
               </thead>
@@ -423,7 +446,6 @@
   <!-- User Guide Modal (English + Arabic Operational Guide) -->
   <div id="modalGuide" class="hidden fixed inset-0 z-[1000] bg-black/65 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-tlb-cream border-2 border-tlb-orange rounded-2xl max-w-2xl w-full max-h-[88vh] flex flex-col shadow-2xl overflow-hidden">
-      <!-- Modal Header -->
       <div class="bg-tlb-burgundy text-tlb-cream px-5 py-3.5 flex items-center justify-between border-b-2 border-tlb-orange shrink-0">
         <div class="flex items-center gap-2.5">
           <div class="bg-tlb-orange text-white font-extrabold text-xs px-2.5 py-0.5 rounded-lg" style="transform: rotate(-4.7deg);">talabat</div>
@@ -434,82 +456,38 @@
         </button>
       </div>
 
-      <!-- Modal Scrollable Content -->
       <div class="p-5 overflow-y-auto space-y-4 text-xs text-tlb-burgundy">
-
-        <!-- Step 1 -->
-        <div class="bg-white rounded-xl p-3.5 border border-tlb-burgundy/15 shadow-sm space-y-1.5">
-          <div class="flex items-center justify-between">
-            <span class="font-extrabold text-tlb-orange flex items-center gap-1.5">
-              <span class="w-5 h-5 rounded-full bg-tlb-orange text-white inline-flex items-center justify-center text-[11px]">1</span>
-              Adding a New Checkpoint (إضافة كمين جديد)
-            </span>
-            <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-tlb-creamDark">1-Click Paste</span>
-          </div>
-          <p class="leading-relaxed text-tlb-burgundy/85">
-            Copy any location link or coordinates from <strong>Google Maps</strong> (e.g., <code class="bg-tlb-creamDark px-1 rounded">https://maps.app.goo.gl/...</code> or <code class="bg-tlb-creamDark px-1 rounded">30.045, 30.975</code>) and paste it into the <strong>Add Checkpoint (Paste Link)</strong> box, then click <strong>Deploy Active Checkpoint (Green P)</strong>. Alternatively, click <strong>Pick on Map</strong> and tap directly on the street.
-          </p>
-          <p dir="rtl" class="text-[11px] font-semibold text-tlb-burgundy/75 pt-1 border-t border-tlb-burgundy/10">
-            انسخ لينك اللوكيشن من جوجل ماب والصقه في خانة الإضافة واضغط <strong>Deploy</strong>، وسيظهر الكمين فوراً على الخريطة ويتعرف تلقائياً على الزون التابع له.
-          </p>
-        </div>
-
-        <!-- Step 2 -->
-        <div class="bg-white rounded-xl p-3.5 border border-tlb-burgundy/15 shadow-sm space-y-1.5">
-          <div class="flex items-center justify-between">
-            <span class="font-extrabold text-green-700 flex items-center gap-1.5">
-              <span class="w-5 h-5 rounded-full bg-green-600 text-white inline-flex items-center justify-center text-[11px]">2</span>
-              Flashing Green (P) vs. Dimmed Markers (حالة الكمين)
-            </span>
-          </div>
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
-            <div class="bg-green-50 border border-green-300 rounded-lg p-2.5">
-              <div class="flex items-center gap-1.5 font-extrabold text-green-800">
-                <span class="w-4 h-4 rounded-full bg-green-600 text-white text-[9px] inline-flex items-center justify-center">P</span>
-                <span>ACTIVE (Flashing Green)</span>
-              </div>
-              <p class="text-[11px] text-green-900/80 mt-1">Checkpoint is currently active on the ground in that zone.</p>
-            </div>
-            <div class="bg-slate-100 border border-slate-300 rounded-lg p-2.5">
-              <div class="flex items-center gap-1.5 font-extrabold text-slate-700">
-                <span class="w-4 h-4 rounded-full bg-slate-500 text-white text-[9px] inline-flex items-center justify-center">P</span>
-                <span>DIMMED (Historical / Removed)</span>
-              </div>
-              <p class="text-[11px] text-slate-700 mt-1">Checkpoint was removed or moved, kept on map for historical tracking.</p>
-            </div>
-          </div>
-        </div>
-
-        <!-- Step 3 -->
         <div class="bg-white rounded-xl p-3.5 border border-tlb-burgundy/15 shadow-sm space-y-1.5">
           <span class="font-extrabold text-tlb-orange flex items-center gap-1.5">
-            <span class="w-5 h-5 rounded-full bg-tlb-orange text-white inline-flex items-center justify-center text-[11px]">3</span>
-            Relocating or Removing a Checkpoint (تغيير مكان الكمين أو إطفاؤه)
+            <span class="w-5 h-5 rounded-full bg-tlb-orange text-white inline-flex items-center justify-center text-[11px]">1</span>
+            Adding a New Checkpoint (إضافة كمين جديد)
           </span>
           <p class="leading-relaxed text-tlb-burgundy/85">
-            Click <strong>Relocate</strong> on any active checkpoint card and paste its new Google Maps link. The old spot automatically turns into a <strong>Dimmed Marker</strong> (preserving history) while a new <strong>Flashing Green P</strong> appears at the new location. Or click <strong>Dim / Remove</strong> if the checkpoint cleared out.
-          </p>
-          <p dir="rtl" class="text-[11px] font-semibold text-tlb-burgundy/75 pt-1 border-t border-tlb-burgundy/10">
-            عند الضغط على <strong>Relocate</strong> ولصق اللوكيشن الجديد، يتم إطفاء المكان القديم (Dimmed) والاحتفاظ به في الأرشيف، وإضاءة المكان الجديد باللون الأخضر الفلاش.
+            Copy any location link or coordinates from <strong>Google Maps</strong> and paste it into the <strong>Add Checkpoint (Paste Link)</strong> box, then click <strong>Deploy Active Checkpoint (Green P)</strong>.
           </p>
         </div>
 
-        <!-- Step 4 -->
         <div class="bg-white rounded-xl p-3.5 border border-tlb-burgundy/15 shadow-sm space-y-1.5">
-          <span class="font-extrabold text-tlb-burgundy flex items-center gap-1.5">
-            <span class="w-5 h-5 rounded-full bg-tlb-burgundy text-tlb-lime inline-flex items-center justify-center text-[11px]">4</span>
-            Zones Table &amp; Live Sheet Sync (جدول الزونات ومزامنة الشيت)
+          <span class="font-extrabold text-green-700 flex items-center gap-1.5">
+            <span class="w-5 h-5 rounded-full bg-green-600 text-white inline-flex items-center justify-center text-[11px]">2</span>
+            Flashing Green (P) vs. Dimmed Markers (حالة الكمين)
           </span>
           <p class="leading-relaxed text-tlb-burgundy/85">
-            Switch to the <strong>Zones Table</strong> tab at the top to view all Egypt geofence zones sorted by how many <strong>Active (Green P)</strong> checkpoints are currently inside each zone. Click <strong>Sync Sheet</strong> anytime to pull updated polygons from Google Sheets.
+            Active checkpoints flash green with <strong>P ACTIVE</strong>. When relocated or removed via <strong>Relocate</strong> or <strong>Dim / Remove</strong>, the old location stays saved on the map and in the historical archive as a dimmed <strong>P</strong> marker.
           </p>
-          <p dir="rtl" class="text-[11px] font-semibold text-tlb-burgundy/75 pt-1 border-t border-tlb-burgundy/10">
-            من تبويب <strong>Zones Table</strong> بالأعلى يمكنك رؤية جدول كل الزونات وبجانب كل زون عدد الكماين الـ Active الموجودة بداخله حالياً.
+        </div>
+
+        <div class="bg-white rounded-xl p-3.5 border border-tlb-burgundy/15 shadow-sm space-y-1.5">
+          <span class="font-extrabold text-tlb-burgundy flex items-center gap-1.5">
+            <span class="w-5 h-5 rounded-full bg-tlb-burgundy text-tlb-lime inline-flex items-center justify-center text-[11px]">3</span>
+            Zones Table &amp; Historical Date Filter (جدول الزونات وفلتر التاريخ)
+          </span>
+          <p class="leading-relaxed text-tlb-burgundy/85">
+            Open the <strong>Zones Table</strong> tab and use the <strong>Date Filter</strong> to review all saved checkpoints (both Active and Dimmed historical records) recorded on any specific day, or clear the date to view the complete multi-day history.
           </p>
         </div>
       </div>
 
-      <!-- Modal Footer -->
       <div class="bg-tlb-creamDark px-5 py-3 flex justify-end border-t border-tlb-burgundy/15 shrink-0">
         <button onclick="closeModal('modalGuide')" class="px-5 py-2 rounded-xl bg-tlb-orange hover:bg-tlb-orangeHover text-white font-bold text-xs shadow-sm">
           Got It &bull; فهمت
@@ -663,6 +641,7 @@
     let statusFilter = 'all';
     let cityFilter = '';
     let zoneFilter = '';
+    let dateFilter = '';
     let pickMode = null;
     let showZones = true;
     let map, currentTileLayer, zonesLayerGroup, checkpointsLayerGroup;
@@ -1129,13 +1108,11 @@
     async function resolveGoogleMapsInput(rawInput) {
       const placeName = extractPlaceNameFromShareText(rawInput);
 
-      // Direct coordinates or full Google Maps URL
       const direct = extractCoordsFromText(rawInput);
       if (direct) {
         return { lat: Number(direct.lat.toFixed(6)), lng: Number(direct.lng.toFixed(6)), name: placeName };
       }
 
-      // Shortened URL (maps.app.goo.gl or goo.gl/maps) -> try expanding via CORS proxy
       const urlMatch = rawInput.match(/https?:\/\/(?:maps\.app\.goo\.gl|goo\.gl\/maps|g\.co\/kgs)\/\S+/i);
       if (urlMatch) {
         const shortUrl = urlMatch[0];
@@ -1156,7 +1133,6 @@
         }
       }
 
-      // Fallback: Geocode place text name in Egypt via OpenStreetMap Nominatim
       if (placeName && placeName.length >= 3) {
         try {
           const geoUrl = `https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=eg&q=${encodeURIComponent(placeName)}`;
@@ -1347,7 +1323,6 @@
       const newZone = findZoneForPoint(newLat, newLng);
       const newZoneLabel = newZone ? `${newZone.name} (${newZone.city})` : 'Outside Zones';
 
-      // 1. Keep old checkpoint on map as dimmed historical record
       oldCp.status = 'historical';
       oldCp.updatedAt = now;
       oldCp.history.push({
@@ -1357,7 +1332,6 @@
         lng: oldCp.lng
       });
 
-      // 2. Create new active green checkpoint at new location
       const movedCp = {
         id: 'cp-' + Date.now(),
         name: newZone ? `${newZone.name} Checkpoint` : oldCp.name,
@@ -1387,6 +1361,39 @@
       showToast('Checkpoint entry deleted');
     }
 
+    // =========================================================================
+    // 6. HISTORICAL DATE MATCHING & RENDERING
+    // =========================================================================
+    function checkpointMatchesDate(cp, selectedDate) {
+      if (!selectedDate) return true;
+      const createdDate = (cp.createdAt || '').slice(0, 10);
+      const updatedDate = (cp.updatedAt || '').slice(0, 10);
+      if (createdDate === selectedDate || updatedDate === selectedDate) return true;
+      if (Array.isArray(cp.history)) {
+        return cp.history.some(h => (h.time || '').slice(0, 10) === selectedDate);
+      }
+      return false;
+    }
+
+    function handleDateFilterChange(val) {
+      dateFilter = val || '';
+      const sideInput = document.getElementById('sidebarDateFilter');
+      const tableInput = document.getElementById('zoneTableDateFilter');
+      const sideClear = document.getElementById('btnClearDateFilter');
+      const tableClear = document.getElementById('tableClearDateBtn');
+
+      if (sideInput) sideInput.value = dateFilter;
+      if (tableInput) tableInput.value = dateFilter;
+      if (sideClear) sideClear.classList.toggle('hidden', !dateFilter);
+      if (tableClear) tableClear.classList.toggle('hidden', !dateFilter);
+
+      renderAll();
+    }
+
+    function clearDateFilter() {
+      handleDateFilterChange('');
+    }
+
     function renderCheckpoints() {
       if (!checkpointsLayerGroup) return;
       checkpointsLayerGroup.clearLayers();
@@ -1395,6 +1402,7 @@
 
       const filtered = checkpoints.filter(cp => {
         if (statusFilter !== 'all' && cp.status !== statusFilter) return false;
+        if (!checkpointMatchesDate(cp, dateFilter)) return false;
         const matchedZone = findZoneForPoint(cp.lat, cp.lng);
         if (cityFilter && (!matchedZone || matchedZone.city !== cityFilter)) return false;
         if (zoneFilter && (!matchedZone || matchedZone.id !== zoneFilter)) return false;
@@ -1411,7 +1419,6 @@
         const matchedZone = findZoneForPoint(cp.lat, cp.lng);
         const zoneBadge = matchedZone ? `${matchedZone.name} (${matchedZone.city})` : 'Outside Defined Zones';
 
-        // Map Marker (Flashing Green P + ACTIVE badge vs Dimmed P)
         const icon = L.divIcon({
           className: '',
           html: isActive
@@ -1440,7 +1447,6 @@
         `);
         marker.addTo(checkpointsLayerGroup);
 
-        // Sidebar Card
         const card = document.createElement('div');
         card.className = `rounded-xl p-3 border transition shadow-sm ${isActive ? 'bg-white border-green-500/40' : 'bg-tlb-creamDark/60 border-slate-400/40 opacity-85'}`;
         card.innerHTML = `
@@ -1456,7 +1462,7 @@
 
           <div class="mt-1.5 flex items-center justify-between text-[11px] text-tlb-burgundy/80">
             <span class="font-bold text-tlb-orange truncate">${zoneBadge}</span>
-            <span class="font-mono text-[10px]">${cp.lat.toFixed(4)}, ${cp.lng.toFixed(4)}</span>
+            <span class="font-mono text-[10px]">${cp.updatedAt}</span>
           </div>
 
           <div class="mt-2 pt-2 border-t border-tlb-burgundy/10 flex items-center justify-between gap-1 text-[10px] font-bold">
@@ -1477,7 +1483,7 @@
     }
 
     // =========================================================================
-    // 6. FILTERS, KPIs, PICK MODE & EXPORTS
+    // 7. FILTERS, KPIs, PICK MODE & EXPORTS
     // =========================================================================
     function populateFilterDropdowns() {
       const citySel = document.getElementById('cityFilterSelect');
@@ -1522,8 +1528,9 @@
     }
 
     function updateKPIs() {
-      document.getElementById('kpiActiveCount').textContent = checkpoints.filter(c => c.status === 'active').length;
-      document.getElementById('kpiHistoricalCount').textContent = checkpoints.filter(c => c.status === 'historical').length;
+      const dateFiltered = checkpoints.filter(c => checkpointMatchesDate(c, dateFilter));
+      document.getElementById('kpiActiveCount').textContent = dateFiltered.filter(c => c.status === 'active').length;
+      document.getElementById('kpiHistoricalCount').textContent = dateFiltered.filter(c => c.status === 'historical').length;
       document.getElementById('kpiZonesCount').textContent = zones.length;
     }
 
@@ -1536,7 +1543,7 @@
     }
 
     // =========================================================================
-    // 7. SECOND TAB: ZONES SUMMARY TABLE
+    // 8. SECOND TAB: ZONES SUMMARY TABLE (WITH HISTORICAL DATE FILTER)
     // =========================================================================
     function switchMainTab(tab) {
       const tableView = document.getElementById('zonesTableView');
@@ -1570,57 +1577,77 @@
     function renderZonesSummaryTable() {
       const tbody = document.getElementById('zonesSummaryTableBody');
       const summaryBadge = document.getElementById('tableTotalSummaryBadge');
+      const dateBanner = document.getElementById('historicalDateBanner');
+      const dateBannerText = document.getElementById('historicalDateBannerText');
       if (!tbody) return;
 
       const query = (document.getElementById('zoneTableSearch')?.value || '').trim().toLowerCase();
-      const onlyActive = document.getElementById('filterOnlyActiveZones')?.checked || false;
+      const onlyWithRecords = document.getElementById('filterOnlyActiveZones')?.checked || false;
+
+      if (dateBanner && dateBannerText) {
+        if (dateFilter) {
+          dateBanner.classList.remove('hidden');
+          dateBannerText.textContent = `Showing saved checkpoints (Active & Historical) recorded on: ${dateFilter}`;
+        } else {
+          dateBanner.classList.add('hidden');
+        }
+      }
+
+      const dateFilteredCheckpoints = checkpoints.filter(cp => checkpointMatchesDate(cp, dateFilter));
 
       const statsByZone = {};
       zones.forEach(z => {
-        statsByZone[z.id] = { active: 0, historical: 0 };
+        statsByZone[z.id] = { active: 0, historical: 0, lastDate: '—' };
       });
 
       let outsideActive = 0;
       let outsideHistorical = 0;
 
-      checkpoints.forEach(cp => {
+      dateFilteredCheckpoints.forEach(cp => {
         const matched = findZoneForPoint(cp.lat, cp.lng);
+        const cpDate = (cp.updatedAt || cp.createdAt || '').slice(0, 10);
         if (matched && statsByZone[matched.id]) {
           if (cp.status === 'active') statsByZone[matched.id].active++;
           else statsByZone[matched.id].historical++;
+          if (cpDate && (statsByZone[matched.id].lastDate === '—' || cpDate > statsByZone[matched.id].lastDate)) {
+            statsByZone[matched.id].lastDate = cpDate;
+          }
         } else {
           if (cp.status === 'active') outsideActive++;
           else outsideHistorical++;
         }
       });
 
-      const totalActive = checkpoints.filter(c => c.status === 'active').length;
+      const totalActive = dateFilteredCheckpoints.filter(c => c.status === 'active').length;
+      const totalHist = dateFilteredCheckpoints.filter(c => c.status === 'historical').length;
       if (summaryBadge) {
-        summaryBadge.textContent = `${zones.length} Zones • ${totalActive} Active Checkpoints Total`;
+        summaryBadge.textContent = `${zones.length} Zones • ${totalActive} Active • ${totalHist} Historical${dateFilter ? ` (${dateFilter})` : ''}`;
       }
 
       const sortedZones = [...zones]
         .map(z => ({
           ...z,
           activeCount: statsByZone[z.id]?.active || 0,
-          historicalCount: statsByZone[z.id]?.historical || 0
+          historicalCount: statsByZone[z.id]?.historical || 0,
+          lastDate: statsByZone[z.id]?.lastDate || '—'
         }))
         .filter(z => {
-          if (onlyActive && z.activeCount === 0) return false;
+          if (onlyWithRecords && z.activeCount === 0 && z.historicalCount === 0) return false;
           if (query && !z.name.toLowerCase().includes(query) && !z.city.toLowerCase().includes(query)) return false;
           return true;
         })
-        .sort((a, b) => b.activeCount - a.activeCount || a.name.localeCompare(b.name));
+        .sort((a, b) => b.activeCount - a.activeCount || b.historicalCount - a.historicalCount || a.name.localeCompare(b.name));
 
       if (sortedZones.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-tlb-burgundy/60 font-semibold">No zones match your search/filter.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="7" class="py-8 text-center text-tlb-burgundy/60 font-semibold">No zones match your search or selected date.</td></tr>`;
         return;
       }
 
       tbody.innerHTML = sortedZones.map((z, idx) => {
         const hasActive = z.activeCount > 0;
+        const hasHist = z.historicalCount > 0;
         return `
-          <tr class="hover:bg-tlb-cream/60 transition ${hasActive ? 'bg-green-50/40' : ''}">
+          <tr class="hover:bg-tlb-cream/60 transition ${hasActive ? 'bg-green-50/40' : (hasHist ? 'bg-slate-50/60' : '')}">
             <td class="py-3 px-4 font-mono text-tlb-burgundy/60">${z.sheetId || idx + 1}</td>
             <td class="py-3 px-4 font-extrabold text-tlb-burgundy">${z.name}</td>
             <td class="py-3 px-4 font-semibold text-tlb-burgundy/75">${z.city}</td>
@@ -1633,7 +1660,8 @@
                 : `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-500 font-bold text-[11px]">0</span>`
               }
             </td>
-            <td class="py-3 px-4 text-center font-mono text-slate-600 font-bold">${z.historicalCount}</td>
+            <td class="py-3 px-4 text-center font-mono text-slate-700 font-bold">${z.historicalCount}</td>
+            <td class="py-3 px-4 text-center font-mono text-[11px] text-tlb-burgundy/70">${z.lastDate}</td>
             <td class="py-3 px-4 text-right">
               <button onclick="focusZoneFromTable('${z.id}')" class="px-3 py-1.5 rounded-xl bg-tlb-burgundy hover:bg-tlb-orange text-tlb-lime hover:text-white font-bold text-[11px] transition inline-flex items-center gap-1">
                 <i data-lucide="map-pin" class="w-3 h-3"></i>
@@ -1644,7 +1672,7 @@
         `;
       }).join('');
 
-      if (!onlyActive && !query && (outsideActive > 0 || outsideHistorical > 0)) {
+      if (!onlyWithRecords && !query && (outsideActive > 0 || outsideHistorical > 0)) {
         tbody.innerHTML += `
           <tr class="bg-tlb-creamDark/40 font-semibold">
             <td class="py-3 px-4 font-mono text-tlb-burgundy/50">—</td>
@@ -1656,6 +1684,7 @@
               </span>
             </td>
             <td class="py-3 px-4 text-center font-mono text-slate-600 font-bold">${outsideHistorical}</td>
+            <td class="py-3 px-4 text-center font-mono text-[11px] text-tlb-burgundy/60">—</td>
             <td class="py-3 px-4 text-right text-[11px] text-tlb-burgundy/50">—</td>
           </tr>
         `;
@@ -1689,7 +1718,7 @@
     function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
 
     function exportCheckpointsCSV() {
-      const headers = ['ID', 'Name', 'Status', 'Zone', 'City', 'Latitude', 'Longitude', 'UpdatedAt'];
+      const headers = ['ID', 'Name', 'Status', 'Zone', 'City', 'Latitude', 'Longitude', 'CreatedAt', 'UpdatedAt'];
       const rows = checkpoints.map(cp => {
         const z = findZoneForPoint(cp.lat, cp.lng);
         return [
@@ -1700,6 +1729,7 @@
           `"${z ? z.city : 'Egypt'}"`,
           cp.lat,
           cp.lng,
+          cp.createdAt,
           cp.updatedAt
         ].join(',');
       });
