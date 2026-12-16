@@ -205,29 +205,9 @@
         <span class="hidden sm:inline">Guide</span>
       </button>
 
-      <button onclick="syncFromPublishedSheet(false)" class="px-3 py-1.5 rounded-xl bg-tlb-lime text-tlb-burgundy hover:opacity-90 text-xs font-extrabold flex items-center gap-1.5 transition shadow-sm" title="Fetch exact Column F GeoJSON from Google Sheet">
-        <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
-        <span class="hidden md:inline">Sync Sheet</span>
-      </button>
-
-      <button onclick="toggleZonesVisibility()" id="btnToggleZones" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-tlb-cream text-xs font-semibold flex items-center gap-1.5 transition">
-        <i data-lucide="layers" class="w-3.5 h-3.5 text-tlb-orange"></i>
-        <span class="hidden lg:inline">Zones: ON</span>
-      </button>
-
-      <button onclick="fitMapToAllZones()" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-tlb-cream text-xs font-semibold flex items-center gap-1.5 transition" title="Zoom to fit all Egypt zones">
-        <i data-lucide="maximize-2" class="w-3.5 h-3.5 text-tlb-lime"></i>
-        <span class="hidden lg:inline">Fit Zones</span>
-      </button>
-
       <button onclick="openModal('modalImportZones')" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-tlb-cream text-xs font-semibold flex items-center gap-1.5 transition">
         <i data-lucide="file-code" class="w-3.5 h-3.5 text-tlb-orange"></i>
-        <span class="hidden xl:inline">Paste GeoJSON</span>
-      </button>
-
-      <button onclick="openModal('modalExport')" class="px-3 py-1.5 rounded-xl bg-tlb-orange hover:bg-tlb-orangeHover text-white text-xs font-bold flex items-center gap-1.5 transition shadow-sm">
-        <i data-lucide="download" class="w-3.5 h-3.5"></i>
-        <span class="hidden sm:inline">Export</span>
+        <span class="hidden sm:inline">Paste GeoJSON</span>
       </button>
 
       <button onclick="toggleSidebar()" class="lg:hidden px-2.5 py-1.5 rounded-xl bg-white/15 text-tlb-cream text-xs font-bold">
@@ -567,28 +547,6 @@
       <div class="flex justify-end gap-2">
         <button type="button" onclick="closeModal('modalImportZones')" class="px-4 py-2 rounded-xl bg-white border border-tlb-burgundy/20 text-xs font-bold">Close</button>
         <button type="button" onclick="importPastedZonesText()" class="px-4 py-2 rounded-xl bg-tlb-orange text-white text-xs font-bold">Apply Pasted Zones</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Export Modal -->
-  <div id="modalExport" class="hidden fixed inset-0 z-[1000] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-tlb-cream border-2 border-tlb-orange rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4">
-      <div class="flex items-center justify-between border-b border-tlb-burgundy/15 pb-2.5">
-        <h3 class="text-sm font-extrabold text-tlb-burgundy">Export &amp; Backup Checkpoints</h3>
-        <button onclick="closeModal('modalExport')" class="text-tlb-burgundy/60 hover:text-tlb-burgundy">
-          <i data-lucide="x" class="w-4 h-4"></i>
-        </button>
-      </div>
-      <div class="space-y-2.5 text-xs">
-        <button onclick="exportCheckpointsCSV()" class="w-full py-2.5 px-4 rounded-xl bg-tlb-orange hover:bg-tlb-orangeHover text-white font-bold flex items-center justify-center gap-2">
-          <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
-          Download Excel / CSV Report
-        </button>
-        <button onclick="exportFullJSON()" class="w-full py-2.5 px-4 rounded-xl bg-tlb-burgundy hover:bg-tlb-burgundyLight text-tlb-lime font-bold flex items-center justify-center gap-2">
-          <i data-lucide="file-json" class="w-4 h-4"></i>
-          Download JSON Backup
-        </button>
       </div>
     </div>
   </div>
@@ -1040,13 +998,6 @@
       }
     }
 
-    function toggleZonesVisibility() {
-      showZones = !showZones;
-      const btn = document.getElementById('btnToggleZones');
-      if (btn) btn.querySelector('span').textContent = showZones ? 'Zones: ON' : 'Zones: OFF';
-      renderZones();
-    }
-
     // =========================================================================
     // 5. SINGLE-LINK GOOGLE MAPS RESOLVER, ZONE AUTO-ASSIGN & CHECKPOINTS
     // =========================================================================
@@ -1483,7 +1434,7 @@
     }
 
     // =========================================================================
-    // 7. FILTERS, KPIs, PICK MODE & EXPORTS
+    // 7. FILTERS, KPIs & PICK MODE
     // =========================================================================
     function populateFilterDropdowns() {
       const citySel = document.getElementById('cityFilterSelect');
@@ -1716,39 +1667,6 @@
 
     function openModal(id) { document.getElementById(id).classList.remove('hidden'); }
     function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
-
-    function exportCheckpointsCSV() {
-      const headers = ['ID', 'Name', 'Status', 'Zone', 'City', 'Latitude', 'Longitude', 'CreatedAt', 'UpdatedAt'];
-      const rows = checkpoints.map(cp => {
-        const z = findZoneForPoint(cp.lat, cp.lng);
-        return [
-          cp.id,
-          `"${cp.name.replace(/"/g, '""')}"`,
-          cp.status,
-          `"${z ? z.name : 'Outside'}"`,
-          `"${z ? z.city : 'Egypt'}"`,
-          cp.lat,
-          cp.lng,
-          cp.createdAt,
-          cp.updatedAt
-        ].join(',');
-      });
-      downloadFile([headers.join(','), ...rows].join('\n'), 'egypt-checkpoints-talabat.csv', 'text/csv');
-    }
-
-    function exportFullJSON() {
-      downloadFile(JSON.stringify({ zonesCount: zones.length, checkpoints }, null, 2), 'egypt-checkpoints-backup.json', 'application/json');
-    }
-
-    function downloadFile(content, filename, mimeType) {
-      const blob = new Blob([content], { type: mimeType });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = filename;
-      a.click();
-      URL.revokeObjectURL(url);
-    }
 
     let toastTimer;
     function showToast(msg) {
